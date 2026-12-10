@@ -1,0 +1,27 @@
+{
+  "profile_version": 1,
+  "name": "Default car (safe first test)",
+  "usb": {
+    "baud": 115200
+  },
+  "control_rate_hz": 100,
+  "servo_hz": 50,
+  "esc_arm_ms": 2000,
+  "esp32_watchdog_ms": 250,
+  "steering": {
+    "min_us": 1000,
+    "center_us": 1500,
+    "max_us": 2000,
+    "reverse": false
+  },
+  "throttle": {
+    "min_us": 1000,
+    "center_us": 1500,
+    "max_us": 2000,
+    "reverse": false
+  },
+  "esc": {
+    "mode": "forward_brake",
+    "max_throttle_pct": 30
+  }
+}
