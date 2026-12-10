@@ -69,4 +69,4 @@ Pedals that share one combined axis (an old Windows option for some wheels) are 
 dotnet test rig
 ```
 
-Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the throttle latch and loading `profiles/default.json`.
+Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch and loading `profiles/default.json`.

@@ -21,7 +21,7 @@ cd ..
 dotnet test rig
 ```
 
-Expected: Android 15 tests pass (4 USB protocol, 4 UDP vectors, 7 network watchdog / latch / owner), rig 8 tests pass. The watchdog tests cover the boundary: still driving at 299 ms, neutral at 300 ms.
+Expected: Android 15 tests pass (4 USB protocol, 4 UDP vectors, 7 network watchdog / latch / owner), rig 9 tests pass. The watchdog tests cover the boundary: still driving at 299 ms, neutral at 300 ms.
 
 ## N2: connect
 
