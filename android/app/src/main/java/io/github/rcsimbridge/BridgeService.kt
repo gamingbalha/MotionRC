@@ -344,6 +344,8 @@ class BridgeService : Service(), UsbLink.Listener {
     private fun tick() {
         val nowNs = SystemClock.elapsedRealtimeNanos()
         val nowMs = nowNs / 1_000_000
+        // Evaluated every tick, USB or not, so the timeout latch and the reported state are always current.
+        val cmd = if (manualEnabled) UdpProtocol.Control(steer, throttle, brake) else net.command(nowMs)
 
         if (nowNs - lastGapNs >= 1_000_000_000L) {
             lastGapNs = nowNs
@@ -376,10 +378,7 @@ class BridgeService : Service(), UsbLink.Listener {
 
         // Keepalive: repeat the current command when nothing was sent for one period,
         // so the ESP32 watchdog only watches the USB link, not the network.
-        if (!paused && nowNs - lastUsbCmdNs >= 1_000_000_000L / tickRateHz) {
-            val c = if (manualEnabled) UdpProtocol.Control(steer, throttle, brake) else net.command(nowMs)
-            sendUsb(c, nowNs)
-        }
+        if (!paused && nowNs - lastUsbCmdNs >= 1_000_000_000L / tickRateHz) sendUsb(cmd, nowNs)
 
         if (nowNs - lastPingNs >= 200_000_000L) {
             lastPingNs = nowNs

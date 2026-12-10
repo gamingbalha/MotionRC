@@ -103,6 +103,7 @@ class MainActivity : Activity() {
         sbThrottle.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.throttle = v } })
         sbBrake.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.brake = v } })
         setManual(false)
+        updateLabels()
     }
 
     private fun startBridge(connect: Boolean) {
@@ -147,12 +148,16 @@ class MainActivity : Activity() {
         sbBrake.progress = 0
     }
 
+    private fun updateLabels() {
+        findViewById<TextView>(R.id.steerLabel).text = "Steering: ${sbSteer.progress - 1000}"
+        findViewById<TextView>(R.id.throttleLabel).text = "Throttle: ${sbThrottle.progress}"
+        findViewById<TextView>(R.id.brakeLabel).text = "Brake: ${sbBrake.progress}"
+    }
+
     private fun slider(onValue: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
             onValue(progress)
-            findViewById<TextView>(R.id.steerLabel).text = "Steering: ${sbSteer.progress - 1000}"
-            findViewById<TextView>(R.id.throttleLabel).text = "Throttle: ${sbThrottle.progress}"
-            findViewById<TextView>(R.id.brakeLabel).text = "Brake: ${sbBrake.progress}"
+            updateLabels()
         }
 
         override fun onStartTrackingTouch(sb: SeekBar) {}

@@ -90,11 +90,13 @@ class NetControlTest {
         val n = NetControl(300)
         n.onConfig(pc, 7)
         n.onControl(pc, 1, Control(0, 0, 0), 0)
-        n.onControl(pc, 2, Control(0, 500, 0), 10)
+        n.onControl(pc, 3, Control(0, 500, 0), 10) // seq 2 lost
         n.onConfig(other, 8)
+        assertEquals(0, n.lost) // stats are per controller
+        assertEquals(0, n.rx)
         assertEquals(State.NO_CONTROLLER, n.state(20))
         assertEquals(neutral, n.command(20))
-        assertFalse(n.onControl(pc, 3, Control(0, 500, 0), 20)) // old owner is ignored now
+        assertFalse(n.onControl(pc, 4, Control(0, 500, 0), 20)) // old owner is ignored now
         n.onControl(other, 1, Control(0, 500, 0), 30)
         assertEquals(Control(0, 0, 0), n.command(30))
     }

@@ -37,9 +37,12 @@ class NetControl(@Volatile var timeoutMs: Long) {
     @Synchronized
     fun onConfig(from: Any, id: Long) {
         if (from != owner) {
-            // A new controller starts from scratch: nothing to drive yet, throttle latched.
+            // A new controller starts from scratch: nothing to drive yet, throttle latched, its own stats.
             hasControl = false
             latched = true
+            rx = 0
+            lost = 0
+            old = 0
         }
         owner = from
         configId = id
