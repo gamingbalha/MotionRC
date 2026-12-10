@@ -10,6 +10,7 @@ The phone network watchdog (second independent failsafe) arrives in Phase 2 with
 - ESC programmed to forward / brake, battery connected, ESP32 wired as in `wiring.md`.
 - Firmware flashed (`pio run -e esp32dev -t upload` or `-e esp32s3`).
 - App installed, profile `default.json` unchanged (max throttle 30 %, watchdog 250 ms).
+- **Profile changes (since Phase 2):** the phone uses the last profile the PC pushed and keeps it across app updates. Editing `profiles/*.json` and reinstalling the app changes nothing. After any profile change (for example servo end points in T4), push it with `rig run --profile <file>` (see `rig/README.md`), or clear the app's storage (Android Settings > Apps > RC Sim Bridge > Storage > Clear storage) to fall back to the bundled default.
 - ESP32 powered by the car through a 5 V UBEC, phone 5 V blocked (see "Power" in `wiring.md`).
 
 ## T0: power wiring check (do this first)
@@ -101,7 +102,7 @@ Expected: wheels stop (no pulses while it reboots). The app sees config id 0 and
 
 ## T10: invalid config is rejected
 
-1. In `profiles/default.json` set `"servo_hz": 500`, rebuild and install the app, connect. **Since Phase 2** the phone uses the last profile the PC sent, not the bundled one: push the changed profile with `rig run` instead (see `rig/README.md`).
+1. In `profiles/default.json` set `"servo_hz": 500`, rebuild and install the app, connect. Since Phase 2: push the changed profile instead (see "Profile changes" in Setup).
 
 Expected: "ESP32 rejected the config, error 3", state `IDLE`, no pulses (servo idle, ESC not armed). Restore the value afterwards.
 
