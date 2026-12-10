@@ -46,7 +46,6 @@ class MainActivity : Activity(), UsbLink.Listener {
     @Volatile private var steer = 0
     @Volatile private var throttle = 0
     @Volatile private var brake = 0
-    @Volatile private var needHello = false
 
     // Written by the USB read thread.
     @Volatile private var hello: List<String>? = null
@@ -62,6 +61,7 @@ class MainActivity : Activity(), UsbLink.Listener {
     @Volatile private var pingSentNs = 0L
     private var lastPingNs = 0L
     private var lastConfigNs = 0L
+    private var lastHelloRequestNs = 0L
 
     private val rttMs = ArrayDeque<Double>() // guarded by itself
 
@@ -175,12 +175,16 @@ class MainActivity : Activity(), UsbLink.Listener {
         if (!link.isOpen) return
         val now = SystemClock.elapsedRealtimeNanos()
 
-        if (needHello) {
-            needHello = false
-            link.send(LineProtocol.version())
+        // Ask for the hello until it arrives. The leading newline ends any half line in the ESP32's buffer.
+        val h = hello
+        if (h == null) {
+            if (now - lastHelloRequestNs >= 1_000_000_000L) {
+                lastHelloRequestNs = now
+                link.send("\n" + LineProtocol.version())
+            }
+            return
         }
         // Never drive firmware that speaks another protocol version.
-        val h = hello ?: return
         if (h.getOrNull(1) != LineProtocol.VERSION.toString()) return
 
         // Config: (re)send whenever the ESP32 reports another id. After a reset it reports 0.
@@ -235,10 +239,9 @@ class MainActivity : Activity(), UsbLink.Listener {
     }
 
     override fun onLinkState(text: String, open: Boolean) {
-        hello = null
+        hello = null // the sender thread requests a new hello
         status = null
         configError = null
-        needHello = open
         ui.post {
             tvUsb.text = "USB: $text"
             btnConnect.text = if (open) "Disconnect" else "Connect"

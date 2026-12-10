@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import com.hoho.android.usbserial.util.SerialInputOutputManager
@@ -31,6 +33,7 @@ class UsbLink(
     }
 
     private val usb = context.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val mainThread = Handler(Looper.getMainLooper())
     private val rx = StringBuilder()
     private var port: UsbSerialPort? = null
     private var io: SerialInputOutputManager? = null
@@ -156,7 +159,9 @@ class UsbLink(
     }
 
     override fun onRunError(e: Exception) {
-        close("USB error: ${e.message}")
+        // Runs on the read thread. Closing here could deadlock with a close() on the main thread
+        // that holds the lock and waits for this thread, so hand it to the main thread.
+        mainThread.post { close("USB error: ${e.message}") }
     }
 
     companion object {
