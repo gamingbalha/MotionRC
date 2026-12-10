@@ -26,6 +26,16 @@ bool readChannel(const long* v, uint16_t hz, Channel& ch) {
   return true;
 }
 
+bool sameChannel(const Channel& a, const Channel& b) {
+  return a.min_us == b.min_us && a.center_us == b.center_us && a.max_us == b.max_us && a.reverse == b.reverse;
+}
+
+// Compares every value, not just the id: a 16 bit id can collide when values change.
+bool sameConfig(const Config& a, const Config& b) {
+  return a.id == b.id && a.hz == b.hz && a.arm_ms == b.arm_ms && a.wd_ms == b.wd_ms && sameChannel(a.steer, b.steer) &&
+         sameChannel(a.esc, b.esc) && a.esc_mode == b.esc_mode && a.max_thr_pct == b.max_thr_pct;
+}
+
 int32_t escInput(const Command& c, const Config& cfg) {
   if (c.brake > 0) return -static_cast<int32_t>(c.brake);  // brake wins
   return static_cast<int32_t>(c.throttle) * cfg.max_thr_pct / 100;
@@ -163,7 +173,7 @@ uint32_t pulseToDuty(uint16_t us, uint16_t hz, uint8_t bits) {
 }
 
 bool Core::applyConfig(const Config& c, uint32_t now_ms) {
-  if (state_ != State::Idle && c.id == cfg_.id) return false;
+  if (state_ != State::Idle && sameConfig(c, cfg_)) return false;
   cfg_ = c;
   if (state_ == State::Idle) {
     state_ = State::Arming;

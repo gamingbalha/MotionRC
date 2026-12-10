@@ -69,7 +69,7 @@ uint32_t pulseToDuty(uint16_t us, uint16_t hz, uint8_t bits);
 
 class Core {
  public:
-  // Returns false if the config has the same id as the active one (ignored).
+  // Returns false if the config is identical to the active one (ignored).
   bool applyConfig(const Config& c, uint32_t now_ms);
   void onCommand(const Command& c, uint32_t now_ms);
   // Call often (every loop). Runs the watchdog and computes the outputs.

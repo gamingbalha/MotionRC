@@ -159,6 +159,10 @@ static void test_arming_latch_watchdog() {
   TEST_ASSERT_EQUAL(State::Locked, core.state());
   TEST_ASSERT_FALSE(core.applyConfig(c2, t += 10));
   TEST_ASSERT_EQUAL_UINT16(2, core.configId());
+
+  // Same id but different values (16 bit id collision): still applied.
+  c2.max_thr_pct = 50;
+  TEST_ASSERT_TRUE(core.applyConfig(c2, t += 10));
 }
 
 static void test_stale_command_never_revives() {

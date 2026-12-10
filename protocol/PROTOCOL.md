@@ -51,7 +51,7 @@ K,1,50,2000,250,1000,1500,2000,0,1000,1500,2000,0,0,30*79
 
 | Field | Range | Meaning |
 |---|---|---|
-| `id` | 1..65535 | Identifies this config. The phone must use a new id whenever any value changes. Resending the same id is ignored. |
+| `id` | 1..65535 | Identifies this config. The ESP32 reports it back (`cfg_id`) so the phone knows its config is active. The phone uses a new id whenever any value changes. Resending an identical config (same id and values) is ignored. |
 | `hz` | 40..400 | Servo / ESC pulse frequency. 50 for analog servos. |
 | `arm_ms` | 0..10000 | Neutral time after the first config before throttle is accepted (ESC arming). |
 | `wd_ms` | 50..2000 | ESP32 watchdog timeout. |
@@ -98,7 +98,7 @@ IDLE --first valid K--> ARMING --arm_ms elapsed--> LOCKED
 LOCKED --fresh command with throttle 0--> ACTIVE
 LOCKED / ACTIVE --no valid command for wd_ms--> FAILSAFE
 FAILSAFE --fresh command--> LOCKED
-ACTIVE --new K (different id)--> LOCKED
+ACTIVE --new K (any value different)--> LOCKED
 ```
 
 - **No output before the first config.** The ESP32 does not invent calibration values. With no pulses, an ESC does not arm and a servo stays idle.
