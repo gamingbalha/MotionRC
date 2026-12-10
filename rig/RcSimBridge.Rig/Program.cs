@@ -3,6 +3,7 @@ using System.Net;
 using RcSimBridge.Rig;
 
 // RC Sim Bridge rig program: reads wheel and pedals, sends them to the phone. Usage: rig/README.md.
+Console.OutputEncoding = System.Text.Encoding.UTF8; // for "µs"
 return args.FirstOrDefault() switch
 {
     "axes" => Commands.Axes(),
