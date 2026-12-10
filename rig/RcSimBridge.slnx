@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RcSimBridge.Rig.Tests/RcSimBridge.Rig.Tests.csproj" />
+  <Project Path="RcSimBridge.Rig/RcSimBridge.Rig.csproj" />
+</Solution>

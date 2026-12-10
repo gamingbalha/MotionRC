@@ -14,3 +14,8 @@ android/.idea/
 # OS
 .DS_Store
 Thumbs.db
+
+# .NET rig program
+rig/**/bin/
+rig/**/obj/
+rig/.vs/

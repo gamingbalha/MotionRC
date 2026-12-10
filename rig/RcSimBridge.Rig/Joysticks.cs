@@ -1,0 +1,81 @@
+using System.Runtime.InteropServices;
+using SDL;
+using static SDL.SDL3;
+
+namespace RcSimBridge.Rig;
+
+/// <summary>Wheels and pedals through SDL3's joystick API, polled (no event loop).</summary>
+internal sealed unsafe class Joysticks : IDisposable
+{
+    public sealed record Device(string Name, int Axes, nint Handle);
+
+    private readonly List<Device> open = [];
+
+    public Joysticks()
+    {
+        // A console app has no focused window. Without this hint SDL may ignore joystick input.
+        fixed (byte* name = "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS"u8)
+        fixed (byte* one = "1"u8)
+        {
+            SDL_SetHint(name, one);
+        }
+        if (!SDL_Init(SDL_InitFlags.SDL_INIT_JOYSTICK)) throw new InvalidOperationException("SDL_Init failed: " + Text(Unsafe_SDL_GetError()));
+        // Polling: SDL_UpdateJoysticks() then reads the devices and notices plug / unplug.
+        SDL_SetJoystickEventsEnabled(false);
+        Rescan();
+    }
+
+    public IReadOnlyList<Device> Devices => open;
+
+    /// <summary>Reads the current state of all devices. Call every loop, on the thread that created this.</summary>
+    public void Update() => SDL_UpdateJoysticks();
+
+    /// <summary>Closes unplugged devices and opens new ones. Call about once a second.</summary>
+    public void Rescan()
+    {
+        open.RemoveAll(d =>
+        {
+            if (SDL_JoystickConnected(J(d))) return false;
+            SDL_CloseJoystick(J(d));
+            return true;
+        });
+        using var ids = SDL_GetJoysticks();
+        if (ids == null) return;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            var j = SDL_OpenJoystick(ids[i]);
+            if (j == null) continue;
+            var handle = (nint)j;
+            // Opening an already open joystick returns the same handle (reference counted).
+            if (open.Any(d => d.Handle == handle))
+            {
+                SDL_CloseJoystick(j);
+                continue;
+            }
+            open.Add(new Device(Text(Unsafe_SDL_GetJoystickName(j)), SDL_GetNumJoystickAxes(j), handle));
+        }
+    }
+
+    /// <summary>Raw value of a mapped axis. False if the device or axis is missing: the caller must send neutral.</summary>
+    public bool TryRead(AxisMap m, out short raw)
+    {
+        raw = 0;
+        var d = open.FirstOrDefault(d => d.Name.Contains(m.Device, StringComparison.OrdinalIgnoreCase));
+        if (d == null || m.Axis >= d.Axes || !SDL_JoystickConnected(J(d))) return false;
+        raw = SDL_GetJoystickAxis(J(d), m.Axis);
+        return true;
+    }
+
+    public static short ReadAxis(Device d, int axis) => SDL_GetJoystickAxis(J(d), axis);
+
+    private static SDL_Joystick* J(Device d) => (SDL_Joystick*)d.Handle;
+
+    private static string Text(byte* s) => Marshal.PtrToStringUTF8((nint)s) ?? "";
+
+    public void Dispose()
+    {
+        foreach (var d in open) SDL_CloseJoystick(J(d));
+        open.Clear();
+        SDL_Quit();
+    }
+}

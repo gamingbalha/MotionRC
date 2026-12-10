@@ -1,0 +1,280 @@
+using System.Diagnostics;
+using System.Net;
+using RcSimBridge.Rig;
+
+// RC Sim Bridge rig program: reads wheel and pedals, sends them to the phone. Usage: rig/README.md.
+return args.FirstOrDefault() switch
+{
+    "axes" => Commands.Axes(),
+    "run" => await Commands.Run(args[1..]),
+    _ => Commands.Help(),
+};
+
+internal static class Commands
+{
+    public static int Help()
+    {
+        Console.WriteLine("""
+            Usage:
+              rig axes
+                  Live view of all wheel and pedal axes. Use it to find the axis numbers for the profile.
+              rig run [--profile <file>] [--phone <ip[:port]>]
+                  Drive the car.
+                  --profile  car profile (default: profiles/default.json, so run it from the repo root)
+                  --phone    phone address shown in the app. Without it the phone is found via mDNS.
+            """);
+        return 2;
+    }
+
+    private static volatile bool stop;
+
+    private static void StopOnCtrlC() => Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true; // leave the loop cleanly instead of killing the process
+        stop = true;
+    };
+
+    private static long Ns() => Stopwatch.GetElapsedTime(0).Ticks * 100;
+
+    public static int Axes()
+    {
+        StopOnCtrlC();
+        using var joy = new Joysticks();
+        Screen.Start();
+        var lastRescan = Ns();
+        while (!stop)
+        {
+            joy.Update();
+            if (Ns() - lastRescan > 1_000_000_000)
+            {
+                joy.Rescan();
+                lastRescan = Ns();
+            }
+            var lines = new List<string> { "Move each control and note its device and axis number. Ctrl+C to quit.", "" };
+            if (joy.Devices.Count == 0)
+                lines.Add("No wheel or joystick found. Check that Windows sees it (Win+R, joy.cpl).");
+            foreach (var d in joy.Devices)
+            {
+                lines.Add($"\"{d.Name}\" ({d.Axes} axes)");
+                for (var a = 0; a < d.Axes; a++)
+                {
+                    var raw = Joysticks.ReadAxis(d, a);
+                    var bar = new string('#', (raw + 32768) * 30 / 65535);
+                    lines.Add($"  axis {a,2}: {raw,6}  |{bar,-30}|");
+                }
+            }
+            Screen.Draw(lines);
+            Thread.Sleep(50);
+        }
+        return 0;
+    }
+
+    public static async Task<int> Run(string[] args)
+    {
+        var profilePath = Path.Combine("profiles", "default.json");
+        string? phoneArg = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--profile" when i + 1 < args.Length: profilePath = args[++i]; break;
+                case "--phone" when i + 1 < args.Length: phoneArg = args[++i]; break;
+                default:
+                    Console.Error.WriteLine($"Unknown argument: {args[i]}");
+                    return Help();
+            }
+        }
+
+        RigProfile profile;
+        byte[] json;
+        try
+        {
+            (profile, json) = ProfileLoader.Load(profilePath);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Cannot load the profile: {e.Message}");
+            return 1;
+        }
+
+        IPEndPoint phone;
+        if (phoneArg != null)
+        {
+            if (!IPEndPoint.TryParse(phoneArg, out var ep))
+            {
+                Console.Error.WriteLine($"Not an IP address: {phoneArg}");
+                return 1;
+            }
+            if (ep.Port == 0) ep.Port = Protocol.Port;
+            phone = ep;
+        }
+        else
+        {
+            Console.WriteLine("Searching for the phone via mDNS (3 s). Allow the firewall prompt if Windows shows one.");
+            var found = await PhoneLink.DiscoverAsync(TimeSpan.FromSeconds(3));
+            if (found.Count != 1)
+            {
+                Console.Error.WriteLine(found.Count == 0
+                    ? "No phone found. Is the app running and on the same Wi-Fi? Or pass --phone <ip> as shown in the app."
+                    : "More than one phone found, pick one with --phone:");
+                foreach (var (name, endpoint) in found) Console.Error.WriteLine($"  {endpoint}  {name}");
+                return 1;
+            }
+            phone = found[0].Endpoint;
+        }
+
+        StopOnCtrlC();
+        using var joy = new Joysticks();
+        using var link = new PhoneLink(phone);
+        Drive(profile, json, joy, link);
+
+        // Stop the car at once instead of waiting for the phone's network timeout.
+        for (var i = 0; i < 5; i++)
+        {
+            link.SendControl(0, 0, 0);
+            Thread.Sleep(10);
+        }
+        Console.WriteLine("Stopped, neutral sent.");
+        return 0;
+    }
+
+    private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link)
+    {
+        var input = profile.Input;
+        var configId = (uint)Random.Shared.NextInt64(1, uint.MaxValue); // new per run, never 0
+        var latch = new ThrottleLatch();
+        var periodNs = 1_000_000_000L / profile.ControlRateHz;
+        long lastPing = 0, lastConfig = 0, lastDraw = 0, lastRescan = Ns(), rateStart = Ns(), rateCount = 0;
+        double sendRate = 0;
+        var next = Ns();
+        Screen.Start();
+
+        while (!stop)
+        {
+            var now = Ns();
+            joy.Update();
+            if (now - lastRescan > 1_000_000_000)
+            {
+                joy.Rescan();
+                lastRescan = now;
+            }
+
+            // Any missing device or axis: send neutral. Never treat a missing value as a pedal position.
+            var ok = joy.TryRead(input.Steering, out var rawSteer);
+            ok &= joy.TryRead(input.Throttle, out var rawThrottle);
+            ok &= joy.TryRead(input.Brake, out var rawBrake);
+            var s = ok ? Mapping.Steering(rawSteer, input.Steering) : 0;
+            var t = ok ? Mapping.Pedal(rawThrottle, input.Throttle) : 0;
+            var b = ok ? Mapping.Pedal(rawBrake, input.Brake) : 0;
+            var steer = Mapping.ToProtocol(s);
+            var throttle = latch.Apply((ushort)Mapping.ToProtocol(t), ok);
+            var brake = (ushort)Mapping.ToProtocol(b);
+            link.SendControl(steer, throttle, brake);
+            rateCount++;
+
+            if (now - lastPing >= 200_000_000)
+            {
+                lastPing = now;
+                link.SendPing();
+            }
+
+            // Push the profile until the phone confirms it. No status for 1 s (phone restarted,
+            // other controller took over) means push again.
+            var st = link.Status;
+            var confirmed = st != null && st.ConfigId == configId && link.StatusAgeMs < 1000;
+            if (!confirmed && now - lastConfig >= 500_000_000)
+            {
+                lastConfig = now;
+                link.SendConfig(configId, json);
+            }
+
+            if (now - rateStart >= 1_000_000_000)
+            {
+                sendRate = rateCount * 1e9 / (now - rateStart);
+                (rateStart, rateCount) = (now, 0);
+            }
+            if (now - lastDraw >= (Console.IsOutputRedirected ? 1_000_000_000 : 250_000_000))
+            {
+                lastDraw = now;
+                Screen.Draw(StatusLines(profile, joy, link, ok, s, t, b, latch.Latched, sendRate, confirmed));
+            }
+
+            next += periodNs;
+            var wait = next - Ns();
+            if (wait > 0) SDL.SDL3.SDL_DelayPrecise((ulong)wait);
+            else if (wait < -5 * periodNs) next = Ns(); // fell far behind (PC stalled): restart the clock, no burst
+        }
+    }
+
+    private static List<string> StatusLines(RigProfile p, Joysticks joy, PhoneLink link, bool inputOk,
+        double s, double t, double b, bool rigLatch, double sendRate, bool confirmed)
+    {
+        var lines = new List<string>
+        {
+            $"RC Sim Bridge rig | profile \"{p.Name}\" | phone {link.Phone} | Ctrl+C stops (sends neutral)",
+            "",
+            "Devices:  " + (joy.Devices.Count == 0 ? "none" : string.Join(", ", joy.Devices.Select(d => $"\"{d.Name}\" ({d.Axes} axes)"))),
+            inputOk
+                ? $"Input:    steering {s,6:F3} | throttle {t,5:F3} | brake {b,5:F3}"
+                : "Input:    DEVICE OR AXIS MISSING, sending neutral (check the profile's input section, run 'rig axes')",
+        };
+        if (rigLatch) lines.Add("          Throttle held at 0 until the pedal is released (start or device lost)");
+        lines.Add($"Sending:  {sendRate,5:F1} /s (profile {p.ControlRateHz} Hz)");
+
+        var st = link.Status;
+        var age = link.StatusAgeMs;
+        if (st == null || age is null or > 1000)
+        {
+            lines.Add(age == null
+                ? "Phone:    no answer yet. Check the IP, the Wi-Fi and the Windows firewall."
+                : $"Phone:    NO ANSWER for {age / 1000:F1} s (the phone sends neutral after its timeout)");
+            return lines;
+        }
+        var phoneState = st.PhoneState < Protocol.PhoneStates.Length ? Protocol.PhoneStates[st.PhoneState] : $"state {st.PhoneState}";
+        var esp = st.Esp32State < Protocol.Esp32States.Length ? Protocol.Esp32States[st.Esp32State] : "unknown";
+        lines.Add($"Phone:    {phoneState} | USB {(st.Usb ? "connected" : "NOT CONNECTED")} | ESP32 {esp}, config {(st.Esp32ConfigOk ? "OK" : "not yet")}");
+        lines.Add($"          profile {(confirmed ? "confirmed" : "sending...")}{(st.ConfigRejected ? " | PHONE REJECTED THE PROFILE (see logcat)" : "")}" +
+                  $"{(st.Latched ? " | phone throttle latch ON: release the pedal" : "")}");
+        lines.Add($"          steering {st.SteerUs} µs | ESC {st.EscUs} µs | phone to ESP32 USB RTT {st.UsbRttUs / 1000.0:F1} ms");
+
+        var rtt = link.RttSnapshot();
+        lines.Add(rtt.Length == 0
+            ? "RTT:      -"
+            : $"RTT:      last {rtt[^1]:F1} | min {rtt.Min():F1} | avg {rtt.Average():F1} | max {rtt.Max():F1} ms (PC to phone and back)");
+        var total = st.ControlRx + st.ControlLost;
+        var lossPct = total == 0 ? 0 : 100.0 * st.ControlLost / total;
+        lines.Add($"Loss:     PC to phone {lossPct:F2} % (lost {st.ControlLost}, late {st.ControlOld}) | " +
+                  $"phone to PC status lost {Interlocked.Read(ref link.StatusLost)} | max gap {st.MaxGapMs} ms");
+        return lines;
+    }
+}
+
+/// <summary>Redraws a block of lines in place, without flicker.</summary>
+internal static class Screen
+{
+    private static int lastCount;
+
+    public static void Start()
+    {
+        if (Console.IsOutputRedirected) return;
+        Console.Clear();
+        Console.CursorVisible = false;
+    }
+
+    public static void Draw(List<string> lines)
+    {
+        if (Console.IsOutputRedirected)
+        {
+            Console.WriteLine(string.Join(" | ", lines.Where(l => l.Length > 0)));
+            return;
+        }
+        var width = Math.Max(Console.WindowWidth - 1, 20);
+        Console.SetCursorPosition(0, 0);
+        for (var i = 0; i < Math.Max(lines.Count, lastCount); i++)
+        {
+            var l = i < lines.Count ? lines[i] : "";
+            Console.WriteLine(l.Length > width ? l[..width] : l.PadRight(width));
+        }
+        lastCount = lines.Count;
+    }
+}
