@@ -5,12 +5,25 @@
         android:name="android.hardware.usb.host"
         android:required="true" />
 
+    <!-- UDP to the PC. With targetSdk 36, INTERNET also covers the local network.
+         Targeting 37+ would additionally need ACCESS_LOCAL_NETWORK. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Keep CPU and Wi-Fi awake while the bridge runs (latency). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- One of the documented prerequisites for a connectedDevice foreground service. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="false"
         android:label="RC Sim Bridge"
         android:theme="@android:style/Theme.DeviceDefault">
 
-        <!-- configChanges: rotating the phone must not recreate the activity and reopen the USB port. -->
+        <!-- configChanges: rotating the phone must not recreate the activity. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
@@ -28,5 +41,10 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter" />
         </activity>
+
+        <service
+            android:name=".BridgeService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

@@ -14,13 +14,11 @@ import com.hoho.android.usbserial.driver.UsbSerialProber
 import com.hoho.android.usbserial.util.SerialInputOutputManager
 import java.io.IOException
 
-/**
- * USB serial link to the ESP32, as text lines. Not tied to the activity,
- * so it can move into the foreground service in Phase 2.
- */
+/** USB serial link to the ESP32, as text lines. Owned by BridgeService. */
 class UsbLink(
     private val context: Context,
-    private val baud: Int,
+    /** Applies at the next connect. */
+    @Volatile var baud: Int,
     private val listener: Listener,
 ) : SerialInputOutputManager.Listener {
 

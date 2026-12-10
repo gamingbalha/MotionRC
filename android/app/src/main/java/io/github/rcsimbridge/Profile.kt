@@ -7,6 +7,7 @@ data class Profile(
     val name: String,
     val baud: Int,
     val controlRateHz: Int,
+    val netTimeoutMs: Int,
     val firmware: FirmwareConfig,
 ) {
     companion object {
@@ -21,6 +22,7 @@ data class Profile(
                 name = o.getString("name"),
                 baud = o.getJSONObject("usb").getInt("baud"),
                 controlRateHz = o.getInt("control_rate_hz").coerceIn(1, 500),
+                netTimeoutMs = o.getInt("phone_net_timeout_ms").coerceIn(50, 5000),
                 firmware = FirmwareConfig(
                     hz = o.getInt("servo_hz"),
                     armMs = o.getInt("esc_arm_ms"),
