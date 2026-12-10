@@ -8,6 +8,7 @@
   "servo_hz": 50,
   "esc_arm_ms": 2000,
   "esp32_watchdog_ms": 250,
+  "phone_net_timeout_ms": 300,
   "steering": {
     "min_us": 1000,
     "center_us": 1500,
@@ -23,5 +24,10 @@
   "esc": {
     "mode": "forward_brake",
     "max_throttle_pct": 30
+  },
+  "input": {
+    "steering": { "device": "", "axis": 0, "invert": false, "deadzone": 0.02, "curve": 1.0 },
+    "throttle": { "device": "", "axis": 1, "invert": false, "deadzone": 0.05, "curve": 1.0 },
+    "brake": { "device": "", "axis": 2, "invert": false, "deadzone": 0.05, "curve": 1.0 }
   }
 }

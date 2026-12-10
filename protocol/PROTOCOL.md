@@ -5,7 +5,7 @@ Single source of truth for every message format in the project.
 | Link | Transport | Status |
 |---|---|---|
 | Phone to ESP32 | USB serial, text lines | **v1, implemented (Phase 1)** |
-| PC to phone, phone to PC | UDP | Phase 2 (not defined yet) |
+| PC to phone, phone to PC | UDP, binary | **v1, implemented (Phase 2)** |
 
 ---
 
@@ -138,13 +138,118 @@ At 100 commands per second a command line uses about 15-20 % of a 115200 baud li
 
 ---
 
-## 2. UDP link (PC <-> phone)
+## 2. UDP link (PC <-> phone), protocol version 1
 
-Defined in Phase 2. Requirements from the project brief, to keep in mind:
+### 2.1 Transport and discovery
 
-- Every packet: protocol version, message type, sequence number, sender timestamp (monotonic).
-- Control packet: steering, throttle, brake, flags, plus reserved room for gear and future fields.
-- IMU packet: accel xyz, gyro xyz, orientation (if available), timestamp.
-- Config packet: PC pushes the active car profile to the phone.
-- Ping / pong for round-trip time.
-- Transport independent, so a BLE transport (iPhone) can carry the same messages later.
+- The phone listens on **UDP port 47100**.
+- The phone advertises itself via mDNS / DNS-SD as service type **`_rcsimbridge._udp`** (instance name "RC Sim Bridge <phone model>"). The PC can also be given the phone's IP address by hand.
+- The phone answers to the IP address and port the PC sent from. The PC accepts packets on its socket from any source port.
+- UDP, not TCP: a lost packet is simply replaced by the next one, nothing waits for it.
+
+### 2.2 Packet layout
+
+Binary, **little-endian**. Every packet starts with a 16 byte header:
+
+| Offset | Size | Field | Meaning |
+|---|---|---|---|
+| 0 | 2 | magic | `52 42` ("RB") |
+| 2 | 1 | version | 1 |
+| 3 | 1 | type | see below |
+| 4 | 4 | seq | u32, counts packets of this type from this sender, wraps around |
+| 8 | 8 | timestamp_us | u64, sender's **monotonic** clock in µs (PC: `Stopwatch`, phone: `elapsedRealtimeNanos`). Not wall clock time. |
+
+Receivers drop packets with a wrong magic, another version, or a payload shorter than defined. **Longer payloads are accepted and the extra bytes ignored**: that is the room for new fields within version 1. Sequence numbers are compared as a signed 32 bit difference, so wrap-around works.
+
+| Type | Name | Direction | Rate |
+|---|---|---|---|
+| 1 | CONTROL | PC to phone | `control_rate_hz` (100) |
+| 2 | CONFIG | PC to phone | until the phone reports it active |
+| 3 | PING | PC to phone | 5 per second |
+| 4 | PONG | phone to PC | reply to each PING |
+| 5 | STATUS | phone to PC | 10 per second |
+| 6 | IMU | phone to PC | reserved for Phase 4 |
+
+**CONTROL** (payload 8 bytes, same meaning as the USB `C` line)
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | i16 | steer, -1000..1000 |
+| 18 | u16 | throttle, 0..1000 |
+| 20 | u16 | brake, 0..1000 |
+| 22 | u16 | flags, reserved, must be 0 (gear, reverse request, ...) |
+
+Out-of-range values: the phone drops the packet.
+
+**CONFIG**
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u32 | config_id, not 0. The PC picks a new one for every profile it sends. |
+| 20 | bytes | the car profile as UTF-8 JSON (format: `profiles/README.md`), to the end of the packet |
+
+Keep the whole packet under 1200 bytes (minified JSON) so it fits in one Wi-Fi frame without IP fragmentation. The phone checks the profile, stores it (it keeps the last received profile across restarts) and reports `config_id` in STATUS. The PC resends every 500 ms until STATUS shows its id. The USB baud rate from a new profile only applies at the next USB connect.
+
+**PING**: no payload. **PONG** (payload 12 bytes):
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u32 | seq of the PING |
+| 20 | u64 | timestamp_us of the PING (echoed) |
+
+Round-trip time = PC clock now - echoed timestamp. The PONG header carries the phone's clock, so the PC can also estimate the clock offset between the two (needed for video / motion sync in later phases): `offset = phone_ts - (ping_ts + rtt / 2)`.
+
+**STATUS** (payload 32 bytes), sent to the session owner only
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u8 | phone_state: 0 no controller, 1 driving, 2 network timeout (neutral), 3 manual test mode |
+| 17 | u8 | usb: 0 disconnected, 1 connected |
+| 18 | u8 | esp32_state: 0..4 as in 1.4, 255 unknown |
+| 19 | u8 | esp32_config_ok: 1 = the ESP32 runs the phone's calibration |
+| 20 | u32 | config_id of the active profile from the PC, 0 = none yet |
+| 24 | u32 | control_rx: CONTROL packets accepted |
+| 28 | u32 | control_lost: sequence numbers that never arrived |
+| 32 | u32 | control_old: late or duplicate CONTROL packets dropped |
+| 36 | u16 | steer_us: steering pulse the ESP32 outputs |
+| 38 | u16 | esc_us: ESC pulse the ESP32 outputs |
+| 40 | u32 | usb_rtt_us: average phone <-> ESP32 round-trip time |
+| 44 | u16 | max_gap_ms: largest gap between accepted CONTROL packets in the last full second |
+| 46 | u8 | flags: bit 0 = the last CONFIG was rejected, bit 1 = throttle latched |
+| 47 | u8 | reserved |
+
+### 2.3 Session and safety rules (phone)
+
+- **Owner:** the address that sent the last accepted CONFIG. CONTROL from any other address is ignored. A CONFIG from a new address takes over. CONTROL before any CONFIG is ignored.
+- **Order:** a CONTROL packet is accepted only if its seq is newer than the last accepted one. A new CONFIG resets this.
+- **Network watchdog:** no accepted CONTROL for `phone_net_timeout_ms` (profile, default 300 ms): the phone sends neutral to the ESP32 and reports state 2. The phone decides this alone.
+- **Throttle latch (phone):** throttle is forwarded as 0 until a CONTROL packet arrives with throttle 0. It latches at start, after every network timeout and when manual test mode ends. Steering and brake pass through. This is the same rule as the ESP32 latch, one level up: when the network comes back with the pedal held, the car does not jump.
+- **USB keepalive:** the phone forwards each CONTROL to the ESP32 at once and repeats the last values on its own `control_rate_hz` timer. So the ESP32 watchdog (250 ms) only watches the phone and the USB cable, and the network watchdog (300 ms) only watches the network. Two independent failsafes.
+- **PING** is answered for any sender.
+
+### 2.4 Why binary here and text on USB
+
+UDP already delivers whole packets with a checksum, so the framing and checksum that make the text format useful on USB are not needed. Fixed binary fields need no parsing and leave room for IMU data (Phase 4) at high rates. Wi-Fi bandwidth is not a concern either way.
+
+### 2.5 Test vectors (hex)
+
+Used byte for byte by the C# and Kotlin tests.
+
+```
+CONTROL seq 1, t 1000, steer -250, throttle 400, brake 0, flags 0
+52 42 01 01 01 00 00 00 E8 03 00 00 00 00 00 00 06 FF 90 01 00 00 00 00
+
+CONFIG seq 1, t 0, config_id 0x01020304, JSON "{}"
+52 42 01 02 01 00 00 00 00 00 00 00 00 00 00 00 04 03 02 01 7B 7D
+
+PING seq 7, t 123456789
+52 42 01 03 07 00 00 00 15 CD 5B 07 00 00 00 00
+
+PONG seq 3, t 5000000, ping seq 7, ping t 123456789
+52 42 01 04 03 00 00 00 40 4B 4C 00 00 00 00 00 07 00 00 00 15 CD 5B 07 00 00 00 00
+
+STATUS seq 5, t 2000, state 1, usb 1, esp32 3, config ok 1, config_id 0xDEADBEEF,
+rx 100, lost 2, old 1, steer 1500, esc 1650, usb rtt 1234, max gap 25, flags 0
+52 42 01 05 05 00 00 00 D0 07 00 00 00 00 00 00 01 01 03 01 EF BE AD DE 64 00 00 00
+02 00 00 00 01 00 00 00 DC 05 72 06 D2 04 00 00 19 00 00 00
+```

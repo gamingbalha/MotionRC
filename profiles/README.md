@@ -2,7 +2,7 @@
 
 One JSON file per car. The PC is the single source of truth: it pushes the active profile to the phone, the phone forwards the calibration to the ESP32 (`K` line, see `protocol/PROTOCOL.md`).
 
-**Phase 1 stand-in:** there is no PC program yet, so the Android app bundles this folder and uses `default.json`. To change a value, edit the file and rebuild the app.
+The rig program loads a profile (`--profile`, default `profiles/default.json`) and pushes it to the phone on connect. The phone stores the last profile it received and uses it after a restart. Before it has ever received one (for manual tests without a PC), it uses its bundled copy of `default.json`.
 
 ## Fields (profile_version 1)
 
@@ -10,7 +10,8 @@ One JSON file per car. The PC is the single source of truth: it pushes the activ
 |---|---|---|
 | `name` | | Shown in the app. |
 | `usb.baud` | 115200 | Must match `USB_BAUD` in `firmware/platformio.ini`. Ignored by native USB (ESP32-S3). |
-| `control_rate_hz` | 100 | Commands per second sent to the ESP32. |
+| `control_rate_hz` | 100 | Control packets per second (PC to phone) and commands per second (phone to ESP32). |
+| `phone_net_timeout_ms` | 300 | Phone network watchdog: no control packet for this long, the phone sends neutral. Keep it above the largest normal gap ("max gap" in the app and the rig program). |
 | `servo_hz` | 50 | Pulse frequency for servo and ESC. **Keep 50 for analog servos.** Higher rates (for example 333) only for digital servos that are rated for it, or an analog servo can overheat. |
 | `esc_arm_ms` | 2000 | Neutral time after the first config before throttle is accepted. |
 | `esp32_watchdog_ms` | 250 | No valid command for this long: throttle neutral, steering center. |
@@ -21,4 +22,18 @@ One JSON file per car. The PC is the single source of truth: it pushes the activ
 | `esc.mode` | `forward_brake` | Only `forward_brake` exists in v1. Reverse modes come with the shifter feature. |
 | `esc.max_throttle_pct` | 30 | Forward throttle limit, enforced in the firmware. Raise it once everything works. |
 
-Phase 2 adds input mapping (axes, inversion, deadzone, curves) and network values (phone network timeout, IMU rate).
+## Input mapping (`input.steering`, `input.throttle`, `input.brake`)
+
+Used by the rig program only. Find your device names and axis numbers with `rig axes` (see `rig/README.md`).
+
+| Field | Default | Meaning |
+|---|---|---|
+| `device` | `""` | Part of the device name, case ignored (for example `"G29"`). Empty = the first device found. Steering and pedals can be different devices. |
+| `axis` | 0 / 1 / 2 | Axis number on that device, as shown by `rig axes`. |
+| `invert` | false | Steering: swaps left and right. Pedals: swaps released and pressed. Most pedals need `true` if they read "pressed" when at rest. |
+| `deadzone` | 0.02 / 0.05 | Fraction of travel that counts as zero: around the center for steering, at the released end for pedals. |
+| `curve` | 1.0 | Response curve exponent. 1 = linear, above 1 = finer control near center / near released, below 1 = more sensitive. |
+
+Steering uses the whole axis range: set your wheel's rotation (for example 180 to 360 degrees) in its driver software (Logitech G Hub, Fanatec, ...), or a 900 degree wheel needs 450 degrees of turn for full lock.
+
+If your pedals share one combined axis (an option in some wheel drivers), switch to separate axes in the driver.
