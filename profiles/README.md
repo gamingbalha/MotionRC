@@ -28,7 +28,7 @@ Used by the rig program only. Find your device names and axis numbers with `rig 
 
 | Field | Default | Meaning |
 |---|---|---|
-| `device` | `""` | Part of the device name, case ignored (for example `"G29"`). Empty = the first device found. Steering and pedals can be different devices. |
+| `device` | `""` | Part of the device name, case ignored (for example `"G29"`). Must match exactly one connected controller, otherwise the rig sends neutral. Empty works only with a single controller. Steering and pedals can be different devices. |
 | `axis` | 0 / 1 / 2 | Axis number on that device, as shown by `rig axes`. |
 | `invert` | false | Steering: swaps left and right. Pedals: swaps released and pressed. Most pedals need `true` if they read "pressed" when at rest. |
 | `deadzone` | 0.02 / 0.05 | Fraction of travel that counts as zero: around the center for steering, at the released end for pedals. |

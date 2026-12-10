@@ -29,6 +29,23 @@ internal static class Mapping
 
     /// <summary>-1..1 to the protocol's -1000..1000.</summary>
     public static short ToProtocol(double v) => (short)Math.Round(Math.Clamp(v, -1, 1) * 1000);
+
+    /// <summary>
+    /// The device whose name contains the pattern (case ignored). Usable only if Count is exactly 1:
+    /// with two matches, the device order can change between boots and throttle could land on a handbrake.
+    /// </summary>
+    public static (int Index, int Count) MatchDevice(IReadOnlyList<string> names, string pattern)
+    {
+        var index = -1;
+        var count = 0;
+        for (var i = 0; i < names.Count; i++)
+        {
+            if (!names[i].Contains(pattern, StringComparison.OrdinalIgnoreCase)) continue;
+            index = i;
+            count++;
+        }
+        return (index, count);
+    }
 }
 
 /// <summary>

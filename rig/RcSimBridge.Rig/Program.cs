@@ -160,10 +160,12 @@ internal static class Commands
                 lastRescan = now;
             }
 
-            // Any missing device or axis: send neutral. Never treat a missing value as a pedal position.
-            var ok = joy.TryRead(input.Steering, out var rawSteer);
-            ok &= joy.TryRead(input.Throttle, out var rawThrottle);
-            ok &= joy.TryRead(input.Brake, out var rawBrake);
+            // Any missing or ambiguous device or axis: send neutral. Never treat a missing value as a pedal position.
+            // Non-short-circuit & so every axis is checked and every out value assigned.
+            var ok = joy.TryRead(input.Steering, out var rawSteer, out var p1)
+                     & joy.TryRead(input.Throttle, out var rawThrottle, out var p2)
+                     & joy.TryRead(input.Brake, out var rawBrake, out var p3);
+            var problem = p1 != null ? "steering: " + p1 : p2 != null ? "throttle: " + p2 : p3 != null ? "brake: " + p3 : null;
             var s = ok ? Mapping.Steering(rawSteer, input.Steering) : 0;
             var t = ok ? Mapping.Pedal(rawThrottle, input.Throttle) : 0;
             var b = ok ? Mapping.Pedal(rawBrake, input.Brake) : 0;
@@ -197,7 +199,7 @@ internal static class Commands
             if (now - lastDraw >= (Console.IsOutputRedirected ? 1_000_000_000 : 250_000_000))
             {
                 lastDraw = now;
-                Screen.Draw(StatusLines(profile, joy, link, ok, s, t, b, latch.Latched, sendRate, confirmed));
+                Screen.Draw(StatusLines(profile, joy, link, problem, s, t, b, latch.Latched, sendRate, confirmed));
             }
 
             next += periodNs;
@@ -207,7 +209,7 @@ internal static class Commands
         }
     }
 
-    private static List<string> StatusLines(RigProfile p, Joysticks joy, PhoneLink link, bool inputOk,
+    private static List<string> StatusLines(RigProfile p, Joysticks joy, PhoneLink link, string? inputProblem,
         double s, double t, double b, bool rigLatch, double sendRate, bool confirmed)
     {
         var lines = new List<string>
@@ -215,9 +217,9 @@ internal static class Commands
             $"RC Sim Bridge rig | profile \"{p.Name}\" | phone {link.Phone} | Ctrl+C stops (sends neutral)",
             "",
             "Devices:  " + (joy.Devices.Count == 0 ? "none" : string.Join(", ", joy.Devices.Select(d => $"\"{d.Name}\" ({d.Axes} axes)"))),
-            inputOk
+            inputProblem == null
                 ? $"Input:    steering {s,6:F3} | throttle {t,5:F3} | brake {b,5:F3}"
-                : "Input:    DEVICE OR AXIS MISSING, sending neutral (check the profile's input section, run 'rig axes')",
+                : $"Input:    SENDING NEUTRAL, {inputProblem} (see 'rig axes' and the profile's input section)",
         };
         if (rigLatch) lines.Add("          Throttle held at 0 until the pedal is released (start or device lost)");
         lines.Add($"Sending:  {sendRate,5:F1} /s (profile {p.ControlRateHz} Hz)");

@@ -71,6 +71,17 @@ public class MappingTests
     }
 
     [Fact]
+    public void DeviceMustMatchExactlyOne()
+    {
+        string[] rig = ["Fanatec CSL DD", "Heusinkveld Sim Pedals", "Fanatec Handbrake"];
+        Assert.Equal((1, 1), Mapping.MatchDevice(rig, "pedals")); // case ignored
+        Assert.Equal(0, Mapping.MatchDevice(rig, "Moza").Count);
+        Assert.Equal(2, Mapping.MatchDevice(rig, "Fanatec").Count); // ambiguous: not usable
+        Assert.Equal(3, Mapping.MatchDevice(rig, "").Count); // empty only works with one controller
+        Assert.Equal((0, 1), Mapping.MatchDevice(["Logitech G29"], ""));
+    }
+
+    [Fact]
     public void ThrottleLatch()
     {
         var l = new ThrottleLatch();

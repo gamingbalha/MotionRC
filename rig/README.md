@@ -31,7 +31,7 @@ dotnet run --project rig/RcSimBridge.Rig -- run --profile profiles/mycar.json
 
 1. Run `axes`. Turn the wheel and press each pedal, note the device name and axis number of each.
 2. In your profile, `input` section (field reference: [`profiles/README.md`](../profiles/README.md)):
-   - `device`: part of the device name, for example `"Fanatec"` or `"pedals"`. Empty means the first device found.
+   - `device`: part of the device name, for example `"CSL DD"` or `"pedals"`. It must match **exactly one** connected controller. Empty works only when a single controller is connected. If it matches none or several (wheel base, pedals, handbrake, shifter often share a brand name), the program sends neutral and names the problem on the Input line.
    - `axis`: the number from `axes`.
    - `invert`: for pedals, `axes` shows the value at rest. At rest it must be **-32768**. If your pedal rests at **32767**, set `"invert": true`.
    - `deadzone`: 0.02 to 0.05 hides pedal noise at rest.

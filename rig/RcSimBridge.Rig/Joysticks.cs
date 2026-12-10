@@ -56,12 +56,25 @@ internal sealed unsafe class Joysticks : IDisposable
         }
     }
 
-    /// <summary>Raw value of a mapped axis. False if the device or axis is missing: the caller must send neutral.</summary>
-    public bool TryRead(AxisMap m, out short raw)
+    /// <summary>
+    /// Raw value of a mapped axis. False (with the reason) if the device is missing or ambiguous
+    /// or the axis does not exist: the caller must send neutral.
+    /// </summary>
+    public bool TryRead(AxisMap m, out short raw, out string? problem)
     {
         raw = 0;
-        var d = open.FirstOrDefault(d => d.Name.Contains(m.Device, StringComparison.OrdinalIgnoreCase));
-        if (d == null || m.Axis >= d.Axes || !SDL_JoystickConnected(J(d))) return false;
+        var (index, count) = Mapping.MatchDevice(open.Select(d => d.Name).ToList(), m.Device);
+        problem = count switch
+        {
+            0 => m.Device == "" ? "no controller found" : $"no controller name contains \"{m.Device}\"",
+            > 1 => $"{count} controllers match \"{m.Device}\", set a unique \"device\" name",
+            _ => null,
+        };
+        if (problem != null) return false;
+        var d = open[index];
+        if (m.Axis >= d.Axes) problem = $"\"{d.Name}\" has no axis {m.Axis}";
+        else if (!SDL_JoystickConnected(J(d))) problem = $"\"{d.Name}\" disconnected";
+        if (problem != null) return false;
         raw = SDL_GetJoystickAxis(J(d), m.Axis);
         return true;
     }
