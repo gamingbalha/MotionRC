@@ -208,9 +208,9 @@ Round-trip time = PC clock now - echoed timestamp. The PONG header carries the p
 | 18 | u8 | esp32_state: 0..4 as in 1.4, 255 unknown |
 | 19 | u8 | esp32_config_ok: 1 = the ESP32 runs the phone's calibration |
 | 20 | u32 | config_id of the active profile from the PC, 0 = none yet |
-| 24 | u32 | control_rx: CONTROL packets accepted |
-| 28 | u32 | control_lost: sequence numbers that never arrived |
-| 32 | u32 | control_old: late or duplicate CONTROL packets dropped |
+| 24 | u32 | control_rx: CONTROL packets accepted from the current controller |
+| 28 | u32 | control_lost: sequence numbers that never arrived (current controller) |
+| 32 | u32 | control_old: late or duplicate CONTROL packets dropped (current controller) |
 | 36 | u16 | steer_us: steering pulse the ESP32 outputs |
 | 38 | u16 | esc_us: ESC pulse the ESP32 outputs |
 | 40 | u32 | usb_rtt_us: average phone <-> ESP32 round-trip time |

@@ -1,0 +1,72 @@
+# Rig program
+
+Reads the wheel and pedals on the Windows PC and sends them to the phone on the car, 100 times per second over UDP. Also pushes the car profile to the phone and shows live link statistics.
+
+## Needs
+
+- Windows 10 or 11 (64 bit).
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (to build and run from source).
+- A wheel and pedals that Windows sees as a game controller (check with Win+R, `joy.cpl`).
+- PC and phone in the same network. Wi-Fi on 5 GHz is strongly recommended (2.4 GHz is crowded and slower). A cable from the PC to the router is best.
+
+## Run
+
+All commands from the **repo root**, so the default profile path `profiles/default.json` is found.
+
+```
+dotnet run --project rig/RcSimBridge.Rig -- axes
+dotnet run --project rig/RcSimBridge.Rig -- run
+dotnet run --project rig/RcSimBridge.Rig -- run --phone 192.168.1.50
+dotnet run --project rig/RcSimBridge.Rig -- run --profile profiles/mycar.json
+```
+
+- `dotnet run --project <folder>` builds the program if needed and starts it. Everything after `--` goes to the program, not to `dotnet`.
+- `axes` shows every connected controller with the live value of each axis. Use it to fill in the profile's `input` section.
+- `run` drives the car. Without `--phone` it searches the phone via mDNS for 3 seconds. With `--phone` it uses the IP address the app shows ("Listening on ..."), port 47100 unless you give one (`192.168.1.50:47100`).
+- **Ctrl+C** stops and sends neutral at once. Closing the window also works: the phone then sends neutral after its network timeout (300 ms).
+
+**Windows firewall:** the first start may show a firewall prompt. Allow it for **private** networks. mDNS (UDP port 5353) and the status packets from the phone need it. If no phone is found and no status arrives, the firewall is the first suspect; `--phone <ip>` still needs the status packets to get through.
+
+## Set up the input mapping
+
+1. Run `axes`. Turn the wheel and press each pedal, note the device name and axis number of each.
+2. In your profile, `input` section (field reference: [`profiles/README.md`](../profiles/README.md)):
+   - `device`: part of the device name, for example `"Fanatec"` or `"pedals"`. Empty means the first device found.
+   - `axis`: the number from `axes`.
+   - `invert`: for pedals, `axes` shows the value at rest. At rest it must be **-32768**. If your pedal rests at **32767**, set `"invert": true`.
+   - `deadzone`: 0.02 to 0.05 hides pedal noise at rest.
+   - `curve`: 1.0 is linear. Above 1 gives finer control at small throttle.
+3. Set the wheel's rotation (for example 540 degrees) in the wheel's driver software. The program uses the full axis range.
+4. Start `run` and check the "Input" line: steering left is negative, pedals go from 0.000 to 1.000.
+
+Pedals that share one combined axis (an old Windows option for some wheels) are not supported. Switch to separate axes in the wheel's driver software.
+
+## What the screen shows
+
+| Line | Meaning |
+|---|---|
+| Devices | controllers found (rescanned every second, so plugging in later works) |
+| Input | mapped values: steering -1..1, throttle and brake 0..1 |
+| Throttle held at 0 | the rig's own latch: after start and after a device was missing, throttle stays 0 until you release the pedal |
+| Sending | control packets per second (should match the profile, 100) |
+| Phone | the phone's state (`DRIVING`, `NETWORK TIMEOUT`, ...), USB to the ESP32, ESP32 state and whether it runs the profile's calibration |
+| profile | `confirmed` once the phone has the profile this run pushed |
+| phone throttle latch ON | the phone's own latch (after a network timeout): release the pedal |
+| steering / ESC µs | the pulses the ESP32 really outputs right now |
+| RTT | PC to phone and back over Wi-Fi, last / min / avg / max of the last 50 pings (5 per second) |
+| Loss | control packets that never arrived or arrived late, status packets lost, largest gap between packets in the last second |
+
+## Safety behavior
+
+- A mapped device or axis missing (unplugged, wrong name or number): the program sends **neutral**, never a guessed value.
+- When the device is back, the throttle stays at 0 until the pedal is seen released. This also covers the program start with the pedal pressed.
+- The phone has its own watchdog and latch (`protocol/PROTOCOL.md` 2.3). If this program hangs, crashes or loses the network, the phone sends neutral after `phone_net_timeout_ms`.
+- Only one PC controls the car: the last one that sent a profile. Starting the program on a second PC takes over.
+
+## Tests
+
+```
+dotnet test rig
+```
+
+Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the throttle latch and loading `profiles/default.json`.

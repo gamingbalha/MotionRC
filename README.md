@@ -25,7 +25,7 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 | Phase | Content | State |
 |---|---|---|
 | 1 | ESP32 firmware + USB link, Android app skeleton, watchdog tests | **built, waiting for hardware tests** |
-| 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | not started |
+| 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | **built, tested on the emulator, waiting for hardware tests** |
 | 3 | Low-latency video phone to PC | not started |
 | 4 | IMU to SimHub, filtering, video / motion sync | not started |
 | 5 | Display modes (16:9, 48:9, VR) | not started |
@@ -36,10 +36,11 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 ```
 /firmware      PlatformIO project: classic ESP32 (esp32dev) + ESP32-S3 (esp32s3)
 /android       Android Studio project (Kotlin, minSdk 26)
-/rig           C# / .NET rig program (Phase 2)
+/rig           C# / .NET rig program for Windows (Phase 2), see rig/README.md
 /protocol      PROTOCOL.md: every message format, the single source of truth
 /profiles      JSON car profiles (default.json + field reference)
 /docs          wiring, test procedures, latency measurements
+/tools         phone_net_check.py: checks the phone's network failsafe from the PC
 ```
 
 ## Phase 1: what you need
@@ -50,6 +51,12 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 - A small **5 V UBEC** (regulator from the car battery) to power the ESP32, so it keeps running and holds neutral when the USB cable is pulled.
 - A **USB power blocker** (passes data, blocks 5 V), so the phone and the car never both power the ESP32.
 - Wiring: see [`docs/wiring.md`](docs/wiring.md). **Read the power section first.**
+
+## Phase 2: what you need in addition
+
+- A Windows 10 / 11 PC with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+- A wheel and pedals that Windows sees as a game controller.
+- PC and phone in the same network, Wi-Fi on 5 GHz recommended.
 
 ## Build and flash the firmware
 
@@ -81,13 +88,24 @@ cd android
 
 - `gradlew` is the Gradle wrapper: it downloads the right Gradle version by itself.
 - `installDebug` builds a debug APK and installs it on the phone connected via USB debugging.
-- `./gradlew testDebugUnitTest` runs the protocol unit tests on the PC.
+- `./gradlew testDebugUnitTest` runs the unit tests (protocols, network watchdog, throttle latch) on the PC.
+- The app targets Android 16 (API 36). Targeting API 37 or newer would also need the `ACCESS_LOCAL_NETWORK` permission for the UDP link.
 
 **Network drives:** if the project lives on a network share that belongs to another computer's user account, Gradle may fail with "can't be written to", and git may report "dubious ownership". Work from a local folder (or fix the share's owner / permissions).
 
+## Build and run the rig program
+
+```
+dotnet run --project rig/RcSimBridge.Rig -- axes
+dotnet run --project rig/RcSimBridge.Rig -- run
+```
+
+Commands, input mapping and the live statistics: [`rig/README.md`](rig/README.md).
+
 ## Test
 
-Follow [`docs/test-procedure-phase1.md`](docs/test-procedure-phase1.md). It proves the ESP32 watchdog and the app's safety behavior, and measures USB latency.
+1. [`docs/test-procedure-phase1.md`](docs/test-procedure-phase1.md) proves the ESP32 watchdog and the app's USB safety behavior, and measures USB latency.
+2. [`docs/test-procedure-phase2.md`](docs/test-procedure-phase2.md) proves the phone's network watchdog and throttle latch, and measures the Wi-Fi link.
 
 ## Configuration
 
@@ -95,7 +113,7 @@ One JSON profile per car in `/profiles`. Field reference: [`profiles/README.md`]
 
 ## Dependencies and licenses
 
-This project is MIT licensed. Every dependency was checked for compatibility (2026-12-10).
+This project is MIT licensed. Every dependency was checked for compatibility (2026-12-10). The NuGet licenses were read from each package's metadata, SDL3's from its LICENSE.txt.
 
 | Dependency | Version | Used in | License | Note |
 |---|---|---|---|---|
@@ -107,6 +125,13 @@ This project is MIT licensed. Every dependency was checked for compatibility (20
 | ESP-IDF (inside arduino-esp32) | | firmware | Apache 2.0 | |
 | PlatformIO Core | 6.x | firmware build | Apache 2.0 | build tool, not shipped |
 | Unity test framework | 2.6.1 | firmware unit tests | MIT | tests only |
+| [ppy.SDL3-CS](https://github.com/ppy/SDL3-CS) | 2026.1002.1 | rig program | MIT | C# bindings for SDL3 |
+| [SDL3](https://github.com/libsdl-org/SDL) | bundled in ppy.SDL3-CS | rig program | zlib | native `SDL3.dll`, joystick input |
+| [Zeroconf](https://github.com/novotnyllc/Zeroconf) | 3.7.16 | rig program | MIT | mDNS discovery |
+| System.Reactive | 5.0.0 | rig program | MIT | pulled in by Zeroconf |
+| .NET runtime and SDK | 10 | rig program | MIT | |
+| xUnit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | rig unit tests | Apache 2.0 | tests only |
+| Microsoft.NET.Test.Sdk | 17.14.1 | rig unit tests | MIT | tests only |
 
 **LGPL note (my reading, not legal advice):** the LGPL does not affect the license of this project's source code. If someone distributes a compiled firmware binary, the LGPL asks that users can rebuild it with a modified arduino-esp32. Publishing the full source (this repo) with build instructions covers that.
 

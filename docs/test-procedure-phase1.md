@@ -101,7 +101,7 @@ Expected: wheels stop (no pulses while it reboots). The app sees config id 0 and
 
 ## T10: invalid config is rejected
 
-1. In `profiles/default.json` set `"servo_hz": 500`, rebuild and install the app, connect.
+1. In `profiles/default.json` set `"servo_hz": 500`, rebuild and install the app, connect. **Since Phase 2** the phone uses the last profile the PC sent, not the bundled one: push the changed profile with `rig run` instead (see `rig/README.md`).
 
 Expected: "ESP32 rejected the config, error 3", state `IDLE`, no pulses (servo idle, ESC not armed). Restore the value afterwards.
 
