@@ -3,18 +3,22 @@
 ```
  Phone (USB-C, OTG host)
    |
-   | USB OTG cable (USB-C to micro-USB or USB-C, depending on the board)
+   | USB-C OTG adapter
+   | USB power blocker (data passes, 5 V blocked)
+   | USB cable to the board (micro-USB or USB-C)
    v
- ESP32 board
+ ESP32 board                             5 V UBEC (small separate regulator)
+   5V pin <------------------------------ +5 V out
+   GND <--------------------------------- GND out        UBEC input <-- car battery
    GPIO steering ------------------> steering servo signal (white / yellow)
    GPIO ESC -----------------------> ESC signal (white / yellow)
    GND ----------------------------> ESC / servo GND (black / brown)   COMMON GROUND, mandatory
 
  Car battery --> ESC --> motor
- ESC BEC +5 V (red) --> steering servo + only
+ ESC BEC (red) --> steering servo + only
 ```
 
-**Motor power never goes through the phone.** The servo is powered by the ESC's BEC (or a separate BEC), not by the ESP32 or the phone.
+**Motor power never goes through the phone.** The servo is powered by the ESC's BEC. The ESP32 is powered by the car (see "Power" below), never by the phone.
 
 ## Pins
 
@@ -35,18 +39,20 @@ Many S3 boards have two USB ports. The firmware uses the **native USB port** (Es
 
 The ESP32 outputs 3.3 V pulses. Most servos and ESCs accept that. If a servo jitters or an ESC does not arm, it may need 5 V logic: add a level shifter (for example a 74AHCT125 powered from the BEC 5 V). This is general experience, not a spec: check your servo / ESC documentation.
 
-## Power: you have to choose (open decision)
+## Power: the ESP32 runs from the car
 
-Espressif's DevKitC guide says the board must be powered by **"one and only one"** of USB, the 5V pin or the 3V3 pin, otherwise the board or the power source can be damaged ([ESP32-DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html), "Power Supply Options").
+The ESP32 is powered by the car, not by the phone. When the USB cable is pulled, the ESP32 keeps running and its watchdog sets throttle to neutral within `esp32_watchdog_ms` (250 ms). That is what makes the watchdog trigger on USB disconnect.
 
-| | A: ESP32 powered by the phone (default for Phase 1) | B: ESP32 powered by the car |
-|---|---|---|
-| Wiring | USB cable only. BEC red wire **not** connected to the ESP32. | BEC 5 V to the 5V pin **and** a USB cable or adapter with VBUS cut ("USB power blocker") |
-| USB unplugged | ESP32 turns off, pins carry no pulses. **The ESC's own signal-loss failsafe decides** (most car ESCs stop the motor, verify yours: test T6). | ESP32 keeps running and outputs neutral within `esp32_watchdog_ms`. |
-| Extra parts | none | USB power blocker |
-| Phone battery | feeds the ESP32 (roughly 50-100 mA, my estimate) | not used |
+Espressif's DevKitC guide says the board must be powered by **"one and only one"** of USB, the 5V pin or the 3V3 pin, otherwise the board or the power source can be damaged ([ESP32-DevKitC user guide](https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html), "Power Supply Options"). That gives two rules:
 
-**Never connect the BEC 5 V to the ESP32 while the phone also powers it over USB.** The two 5 V supplies would fight, and current can flow back into the phone.
+1. **Block the phone's 5 V.** Put a USB power blocker (an adapter that passes the data lines but not 5 V) between the OTG adapter and the board's cable. Do-it-yourself alternatives: a USB-A cable with the red wire cut, or tape over the VBUS pin of a USB-A plug (a common 3D-printer trick, community knowledge). **Never connect car 5 V to the ESP32 without the blocker**: the two 5 V supplies would fight and current can flow into the phone.
+2. **Feed 4.8 to 5.5 V into the 5V pin, not more.** On many DevKits the 5V pin is wired straight to the USB connector's VBUS, which the USB chip senses. Many ESC BECs output 6 V or more for the servo. Use a separate small **5 V UBEC** from the car battery, or the ESC's BEC only if a multimeter shows 4.8 to 5.5 V. (My inference from the 5 V USB spec and typical board layouts: check your board's schematic.)
+
+**Why a separate UBEC and not the ESC's BEC:** a steering servo under load pulls current spikes from the BEC. If the ESP32 shares it, the voltage dips can reset the ESP32 (brownout). The app then shows "Last reset: BROWNOUT".
+
+**To verify on your board:** with the phone's 5 V blocked, the USB chip must still be detected by the phone. On boards where the 5V pin and the USB connector's VBUS are the same wire, the chip sees the car's 5 V and works. Boards with a protection diode in that path may behave differently. Test T0 checks this.
+
+Not used: powering the ESP32 from the phone. On unplug the ESP32 would turn off, and only the ESC's own signal-loss behavior would stop the motor.
 
 ## ESC setup
 

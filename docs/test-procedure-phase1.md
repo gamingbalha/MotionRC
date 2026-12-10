@@ -10,7 +10,14 @@ The phone network watchdog (second independent failsafe) arrives in Phase 2 with
 - ESC programmed to forward / brake, battery connected, ESP32 wired as in `wiring.md`.
 - Firmware flashed (`pio run -e esp32dev -t upload` or `-e esp32s3`).
 - App installed, profile `default.json` unchanged (max throttle 30 %, watchdog 250 ms).
-- Note which power option you use (A: ESP32 powered by the phone, B: powered by the car).
+- ESP32 powered by the car through a 5 V UBEC, phone 5 V blocked (see "Power" in `wiring.md`).
+
+## T0: power wiring check (do this first)
+
+1. Measure the UBEC output with a multimeter before connecting it: **4.8 to 5.5 V**.
+2. Car battery connected, phone not connected: the ESP32's power LED is on.
+3. Connect the phone through the USB power blocker. The app must find the board (T2). If it says "No USB serial device found", your board's USB chip may need 5 V from the USB side: note the board model and report it.
+4. Disconnect the car battery, phone still plugged in: **the ESP32's power LED must go out.** If it stays on, the phone still powers the ESP32 and the blocker is not blocking. Stop and fix that before going on.
 
 ## T1: logic unit tests (PC, no hardware)
 
@@ -31,7 +38,7 @@ Expected: "uptime at hello" keeps growing (for example 25 s, then 37 s). **Fail:
 
 ## T3: arming
 
-1. Unplug and replug the ESP32 (power option A) or press its EN / RST button.
+1. Disconnect and reconnect the car battery, or press the ESP32's EN / RST button.
 
 Expected: state `ARMING` for about 2 s, the ESC beeps or blinks its "armed" signal, then `ACTIVE`. The wheels do not move.
 
@@ -59,13 +66,11 @@ Expected: state `LOCKED`, **wheels stay stopped** (throttle latch). Move the thr
 1. Sliders on, throttle about 500, wheels spin.
 2. Pull the USB cable at the phone.
 
-Expected:
-- Option A (phone powers the ESP32): the ESP32 turns off, the ESC gets no pulses. **The motor must stop.** This is the ESC's own failsafe, not ours. If your ESC keeps running on signal loss, do not use option A.
-- Option B (car powers the ESP32): the motor stops within about 250 ms (ESP32 watchdog).
+Expected: **the motor stops within about 250 ms** (ESP32 watchdog). The ESP32 stays on, since it runs from the car.
 
 3. Plug the cable back in with the throttle slider still at 500.
 
-Expected: the app reconnects, sends the config again, `ARMING` (option A) then `LOCKED`. **The wheels stay stopped** until the throttle slider goes to 0.
+Expected: the app reconnects. The "uptime at hello" keeps growing (the ESP32 did not reboot) and the config is still OK. State `LOCKED`: **the wheels stay stopped** until the throttle slider goes to 0.
 
 Tip for timing: film the wheel and the phone screen with slow-motion video (240 fps = about 4 ms per frame).
 
@@ -111,8 +116,9 @@ With sliders at rest for about a minute, note:
 
 ## Results
 
-| Test | Date | Board / USB chip | Phone / Android | Power option | Result | Notes (times, RTT) |
+| Test | Date | Board / USB chip | Phone / Android | ESP32 supply (UBEC / ESC BEC, volts) | Result | Notes (times, RTT) |
 |---|---|---|---|---|---|---|
+| T0 | | | | | | |
 | T1 | | | | | | |
 | T2 | | | | | | |
 | T3 | | | | | | |

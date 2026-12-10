@@ -47,6 +47,8 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 - ESP32 board: classic DevKit (WROOM-32, CP210x or CH34x USB chip) or an ESP32-S3 board with native USB.
 - Android phone with USB OTG, Android 8 or newer, plus a matching OTG cable.
 - RC car with a standard steering servo and an ESC (forward / brake mode).
+- A small **5 V UBEC** (regulator from the car battery) to power the ESP32, so it keeps running and holds neutral when the USB cable is pulled.
+- A **USB power blocker** (passes data, blocks 5 V), so the phone and the car never both power the ESP32.
 - Wiring: see [`docs/wiring.md`](docs/wiring.md). **Read the power section first.**
 
 ## Build and flash the firmware
