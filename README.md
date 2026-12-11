@@ -46,15 +46,18 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 ## Phase 1: what you need
 
 - ESP32 board: classic DevKit (WROOM-32, CP210x or CH34x USB chip) or an ESP32-S3 board with native USB.
-- Android phone with USB OTG, Android 8 or newer, plus a matching OTG cable.
-- RC car with a standard steering servo and an ESC (forward / brake mode).
-- A small **5 V UBEC** (regulator from the car battery) to power the ESP32, so it keeps running and holds neutral when the USB cable is pulled.
-- A **USB power blocker** (passes data, blocks 5 V), so the phone and the car never both power the ESP32.
+- Android phone with USB OTG, Android 8 or newer, a USB-C OTG adapter (USB-C plug to USB-A socket) and a USB **data** cable for the board.
+- RC car with a standard steering servo and a separate ESC with a 3-wire servo plug (forward / brake mode).
+- [PlatformIO](https://platformio.org/install) on the PC to flash the firmware.
+- Power, two options (details in [`docs/wiring.md`](docs/wiring.md)):
+  - **A: phone power** (simplest): the phone powers the ESP32 through the USB cable. Nothing extra needed. If the cable is pulled, only the ESC's own signal-loss behavior stops the motor, so test T6 must pass for every ESC.
+  - **B: car power**: a small **5 V UBEC** from the car battery powers the ESP32 and a **USB power blocker** keeps the phone's 5 V out. The ESP32 then keeps running when the cable is pulled, and its watchdog sets neutral.
 - Wiring: see [`docs/wiring.md`](docs/wiring.md). **Read the power section first.**
 
 ## Phase 2: what you need in addition
 
-- A Windows 10 / 11 PC with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+- A Windows 10 / 11 PC with the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). With winget: `winget install Microsoft.DotNet.SDK.10` (asks for admin rights once). The .NET *runtime* alone is not enough to build the rig program; `dotnet --list-sdks` must show a 10.x entry.
+- Python 3.8 or newer for `tools/phone_net_check.py` (standard library only).
 - A wheel and pedals that Windows sees as a game controller.
 - PC and phone in the same network, Wi-Fi on 5 GHz recommended.
 

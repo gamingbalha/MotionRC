@@ -9,8 +9,11 @@ Do the Phase 1 procedure first. Phase 2 builds on a working USB link and ESP32 w
 - **Car on a stand, wheels off the ground.** Tests N5 to N11 spin the wheels.
 - Phase 1 setup (ESC, ESP32, power, firmware), app updated to the Phase 2 version.
 - PC and phone in the same Wi-Fi (5 GHz if possible). Note the band and router model in the results.
-- Rig program built (see `rig/README.md`), wheel and pedals connected, input mapping set up.
+- Rig program built (see `rig/README.md`, needs the .NET 10 **SDK**), wheel and pedals connected, input mapping set up.
 - Profile unchanged: max throttle 30 %, network timeout 300 ms.
+- Phone charged (with power option A it also powers the ESP32 and cannot charge).
+- **Samsung (and other phones that stop background apps):** set Settings > Apps > RC Sim Bridge > Battery to **Unrestricted**. The bridge runs as a foreground service and should not need it, but some phone makers stop background apps anyway (community knowledge, for example dontkillmyapp.com, not seen with this app yet). N11 checks this.
+- **More than one car:** do this procedure with one car. On every other car, push its profile (`rig run --profile profiles/<car>.json`) and repeat **N4** (direction).
 
 ## N1: logic unit tests (PC, no hardware)
 
@@ -22,6 +25,8 @@ dotnet test rig
 ```
 
 Expected: Android 15 tests pass (4 USB protocol, 4 UDP vectors, 7 network watchdog / latch / owner), rig 9 tests pass. The watchdog tests cover the boundary: still driving at 299 ms, neutral at 300 ms.
+
+Already run during development (see the results table). Run it again only after changing code. On a network share Gradle may refuse to build: see "Network drives" in the main README.
 
 ## N2: connect
 
@@ -103,6 +108,8 @@ Expected: the wheels stop at once ("Stopped, neutral sent"). The app shows `NET_
 
 Expected: the wheels keep turning the whole time (the bridge runs as a foreground service with a "RC Sim Bridge is running" notification). The rig shows `Sending ~100 /s`, `DRIVING`, and the RTT and max gap stay close to the values before. **If the RTT or the max gap grows a lot with the screen off,** the phone saves Wi-Fi power despite the Wi-Fi lock: note the phone model and Android version.
 
+Also check that the ESP32 did not reboot meanwhile: the app's "uptime at hello" is not near 0 (a reboot sends a new hello). With power option A, a phone that switched its USB power off in standby would reboot the ESP32. (My guess at a possible failure, not seen on any phone so far: this checks it.)
+
 ## N12: range walk (throttle 0)
 
 1. Rig running, pedals at rest (throttle 0), the app on screen.
@@ -125,7 +132,7 @@ If you can, repeat on 2.4 GHz and on 5 GHz.
 
 | Test | Date | PC / Wi-Fi band / router | Phone / Android | Result | Notes (times, RTT, loss, gaps) |
 |---|---|---|---|---|---|
-| N1 | | | | | |
+| N1 | 2026-12-11 | PC only | none | pass | Android 15/15, rig 9/9, run during development |
 | N2 | | | | | |
 | N3 | | | | | |
 | N4 | | | | | |
