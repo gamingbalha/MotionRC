@@ -92,7 +92,7 @@ Expected: wheels stop within about 300 to 400 ms. The USB link and the ESP32 kee
 1. Throttle at about half, wheels spin.
 2. Pull the wheel's (or the pedals') USB cable at the PC.
 
-Expected: **the wheels stop at once** (the rig sends neutral, no timeout needed). The rig shows "SENDING NEUTRAL" with the reason. Plug it back in with the pedal released and do not touch it: the rig shows "waiting ... to settle" for 5 s (`input.settle_ms`), **the wheels stay stopped the whole time**, also while the wheel calibrates. Then press the pedal: the wheels spin. Repeat with the pedal pressed while plugging in: the wheels stay stopped until the pedal is released.
+Expected: **the wheels stop at once** (the rig sends neutral, no timeout needed). The rig shows "SENDING NEUTRAL" with the reason. Plug it back in with the pedal released and do not touch it: the rig shows "waiting ... to settle" for 10 s (`input.settle_ms`), **the wheels stay stopped the whole time**, also while the wheel calibrates. Then press the pedal: the wheels spin. Repeat with the pedal pressed while plugging in: the wheels stay stopped until the pedal is released.
 
 ## N10: Ctrl+C
 
