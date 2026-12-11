@@ -5,7 +5,7 @@ namespace RcSimBridge.Rig;
 /// <summary>One input axis mapping. Fields: profiles/README.md.</summary>
 internal sealed record AxisMap(string Device, int Axis, bool Invert, double Deadzone, double Curve);
 
-internal sealed record InputMap(AxisMap Steering, AxisMap Throttle, AxisMap Brake);
+internal sealed record InputMap(AxisMap Steering, AxisMap Throttle, AxisMap Brake, int SettleMs);
 
 /// <summary>The part of a car profile the rig program uses. The phone reads the rest.</summary>
 internal sealed record RigProfile(string Name, int ControlRateHz, InputMap Input);
@@ -37,6 +37,7 @@ internal static class ProfileLoader
             throw new InvalidDataException($"{path}: {e.Message}", e);
         }
 
+        if (p.Input.SettleMs is < 0 or > 30000) throw new InvalidDataException("input.settle_ms must be 0..30000");
         if (p.ControlRateHz is < 1 or > 500) throw new InvalidDataException("control_rate_hz must be 1..500");
         foreach (var (name, m) in new[] { ("steering", p.Input.Steering), ("throttle", p.Input.Throttle), ("brake", p.Input.Brake) })
         {

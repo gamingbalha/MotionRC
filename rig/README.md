@@ -59,7 +59,8 @@ Pedals that share one combined axis (an old Windows option for some wheels) are 
 ## Safety behavior
 
 - A mapped device or axis missing (unplugged, wrong name or number): the program sends **neutral**, never a guessed value.
-- When the device is back, the throttle stays at 0 until the pedal is seen released. This also covers the program start with the pedal pressed.
+- When a controller is connected (start or re-plug), the program sends neutral for `input.settle_ms` (5 s) while the device starts up. The Input line shows "waiting ... to settle".
+- After that, the throttle stays at 0 until the pedal is seen released. This also covers the program start with the pedal pressed.
 - The phone has its own watchdog and latch (`protocol/PROTOCOL.md` 2.3). If this program hangs, crashes or loses the network, the phone sends neutral after `phone_net_timeout_ms`.
 - Only one PC controls the car: the last one that sent a profile. Starting the program on a second PC takes over.
 

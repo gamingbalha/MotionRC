@@ -19,6 +19,12 @@ internal sealed unsafe class Joysticks : IDisposable
         {
             SDL_SetHint(name, one);
         }
+        // SDL otherwise installs its own Ctrl+C handler, which swallows Ctrl+C before .NET sees it.
+        fixed (byte* name = "SDL_NO_SIGNAL_HANDLERS"u8)
+        fixed (byte* one = "1"u8)
+        {
+            SDL_SetHint(name, one);
+        }
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_JOYSTICK)) throw new InvalidOperationException("SDL_Init failed: " + Text(Unsafe_SDL_GetError()));
         // Polling: SDL_UpdateJoysticks() then reads the devices and notices plug / unplug.
         SDL_SetJoystickEventsEnabled(false);
@@ -26,6 +32,9 @@ internal sealed unsafe class Joysticks : IDisposable
     }
 
     public IReadOnlyList<Device> Devices => open;
+
+    /// <summary>Environment.TickCount64 when a device was last opened (start or re-plug).</summary>
+    public long LastOpenMs { get; private set; }
 
     /// <summary>Reads the current state of all devices. Call every loop, on the thread that created this.</summary>
     public void Update() => SDL_UpdateJoysticks();
@@ -52,6 +61,7 @@ internal sealed unsafe class Joysticks : IDisposable
                 SDL_CloseJoystick(j);
                 continue;
             }
+            LastOpenMs = Environment.TickCount64;
             open.Add(new Device(Text(Unsafe_SDL_GetJoystickName(j)), SDL_GetNumJoystickAxes(j), handle));
         }
     }

@@ -51,7 +51,8 @@ internal static class Commands
                 joy.Rescan();
                 lastRescan = Ns();
             }
-            var lines = new List<string> { "Move each control and note its device and axis number. Ctrl+C to quit.", "" };
+            var lines = new List<string> { "Move each control and note its device and axis number. Ctrl+C to quit.",
+                "Raw values: the profile's invert, deadzone and curve are applied only in 'run'.", "" };
             if (joy.Devices.Count == 0)
                 lines.Add("No wheel or joystick found. Check that Windows sees it (Win+R, joy.cpl).");
             foreach (var d in joy.Devices)
@@ -162,10 +163,15 @@ internal static class Commands
 
             // Any missing or ambiguous device or axis: send neutral. Never treat a missing value as a pedal position.
             // Non-short-circuit & so every axis is checked and every out value assigned.
-            var ok = joy.TryRead(input.Steering, out var rawSteer, out var p1)
+            // A re-plugged wheel can report bogus pedal values while it starts up (G29: during its calibration),
+            // including a "released" reading that would free the latch. Ignore all input until it has settled.
+            var settleLeft = input.SettleMs - (Environment.TickCount64 - joy.LastOpenMs);
+            var ok = settleLeft <= 0
+                     & joy.TryRead(input.Steering, out var rawSteer, out var p1)
                      & joy.TryRead(input.Throttle, out var rawThrottle, out var p2)
                      & joy.TryRead(input.Brake, out var rawBrake, out var p3);
-            var problem = p1 != null ? "steering: " + p1 : p2 != null ? "throttle: " + p2 : p3 != null ? "brake: " + p3 : null;
+            var problem = settleLeft > 0 ? $"waiting {settleLeft / 1000.0:F1} s for a newly connected device to settle"
+                : p1 != null ? "steering: " + p1 : p2 != null ? "throttle: " + p2 : p3 != null ? "brake: " + p3 : null;
             var s = ok ? Mapping.Steering(rawSteer, input.Steering) : 0;
             var t = ok ? Mapping.Pedal(rawThrottle, input.Throttle) : 0;
             var b = ok ? Mapping.Pedal(rawBrake, input.Brake) : 0;
