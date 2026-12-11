@@ -19,3 +19,6 @@ Thumbs.db
 rig/**/bin/
 rig/**/obj/
 rig/.vs/
+
+# Private project brief, not published
+rc-sim-bridge-prompt.md
