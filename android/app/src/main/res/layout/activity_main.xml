@@ -122,6 +122,21 @@
             android:layout_height="48dp"
             android:max="1000" />
 
+        <TextView
+            android:id="@+id/escLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <io.github.rcsimbridge.ZoneBar
+            android:id="@+id/escZones"
+            android:layout_width="match_parent"
+            android:layout_height="40dp" />
+
+        <SeekBar
+            android:id="@+id/escUs"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
+
         <Button
             android:id="@+id/neutral"
             android:layout_width="wrap_content"

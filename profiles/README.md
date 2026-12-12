@@ -22,6 +22,17 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 | `esc.mode` | `forward_brake` | Only `forward_brake` exists in v1. Reverse modes come with the shifter feature. |
 | `esc.max_throttle_pct` | 30 | Forward throttle limit, enforced in the firmware. Raise it once everything works. |
 
+## Finding your ESC's neutral
+
+Many ESCs do not use exactly 1500 µs as neutral, and some run forward below neutral. Symptom: the motor turns as soon as the ESC is on, or the throttle slider slows the car down.
+
+1. Wheels off the ground. In the app, turn on **Manual test sliders**.
+2. Move the **ESC pulse** slider slowly. The bar above it shows where the profile expects forward (green) and brake / reverse (orange).
+3. Find the pulse where the motor stops. That is your ESC's neutral: put it in `throttle.center_us`. If the motor runs forward on the orange side, also set `throttle.reverse: true`.
+4. Push the profile with `rig run` and check again: the motor must stop at the white line.
+
+The slider uses the same limits as the throttle and brake sliders, so it only reaches as far forward as `max_throttle_pct` allows. If neutral lies beyond that end, set `throttle.reverse: true` first: the uncapped brake side then covers that end.
+
 ## Input mapping (`input.steering`, `input.throttle`, `input.brake`)
 
 Used by the rig program only. Find your device names and axis numbers with `rig axes` (see `rig/README.md`).

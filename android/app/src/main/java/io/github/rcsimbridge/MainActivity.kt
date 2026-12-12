@@ -43,6 +43,9 @@ class MainActivity : Activity() {
     private lateinit var sbSteer: SeekBar
     private lateinit var sbThrottle: SeekBar
     private lateinit var sbBrake: SeekBar
+    private lateinit var sbEsc: SeekBar
+    private lateinit var escZones: ZoneBar
+    private var escFw: FirmwareConfig? = null // profile the ESC µs slider is set up for
 
     // UI rate calculation
     private var lastRenderNs = 0L
@@ -76,6 +79,8 @@ class MainActivity : Activity() {
         sbSteer = findViewById(R.id.steer)
         sbThrottle = findViewById(R.id.throttle)
         sbBrake = findViewById(R.id.brake)
+        sbEsc = findViewById(R.id.escUs)
+        escZones = findViewById(R.id.escZones)
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -102,6 +107,19 @@ class MainActivity : Activity() {
         sbSteer.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.steer = v - 1000 } })
         sbThrottle.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.throttle = v } })
         sbBrake.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.brake = v } })
+        sbEsc.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
+                val fw = escFw ?: return
+                if (!fromUser) return
+                // Drives through the throttle and brake sliders, so the profile limits apply unchanged.
+                val (thr, brk) = fw.commandForEscUs(fw.escUsRange.first + progress)
+                sbBrake.progress = brk
+                sbThrottle.progress = thr
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar) {}
+            override fun onStopTrackingTouch(sb: SeekBar) {}
+        })
         setManual(false)
         updateLabels()
     }
@@ -140,6 +158,7 @@ class MainActivity : Activity() {
         sbSteer.isEnabled = on
         sbThrottle.isEnabled = on
         sbBrake.isEnabled = on
+        sbEsc.isEnabled = on
     }
 
     private fun resetSliders() {
@@ -152,6 +171,15 @@ class MainActivity : Activity() {
         findViewById<TextView>(R.id.steerLabel).text = "Steering: ${sbSteer.progress - 1000}"
         findViewById<TextView>(R.id.throttleLabel).text = "Throttle: ${sbThrottle.progress}"
         findViewById<TextView>(R.id.brakeLabel).text = "Brake: ${sbBrake.progress}"
+        val fw = escFw ?: return
+        val us = fw.escUs(sbThrottle.progress, sbBrake.progress)
+        sbEsc.progress = us - fw.escUsRange.first // fromUser = false, so this does not drive
+        val zone = when {
+            sbBrake.progress > 0 -> "brake / reverse"
+            sbThrottle.progress * fw.maxThrottlePct / 100 > 0 -> "forward"
+            else -> "neutral"
+        }
+        findViewById<TextView>(R.id.escLabel).text = "ESC pulse (find your ESC's neutral): $us µs, profile expects $zone"
     }
 
     private fun slider(onValue: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
@@ -183,6 +211,7 @@ class MainActivity : Activity() {
         lastControlRx = b.net.rx
 
         val p = b.profile
+        if (p.firmware != escFw) setupEscSlider(p.firmware)
         tvProfile.text = "Profile: ${p.name} | max throttle ${p.firmware.maxThrottlePct} % | " +
             "net timeout ${p.netTimeoutMs} ms" + if (b.net.configId != 0L) " (from PC)" else " (stored / bundled)"
 
@@ -238,6 +267,14 @@ class MainActivity : Activity() {
             else -> "FAILSAFE seen $trip ms after pausing " +
                 "(watchdog ${p.firmware.watchdogMs} ms + up to 100 ms status interval + USB)"
         }
+    }
+
+    private fun setupEscSlider(fw: FirmwareConfig) {
+        escFw = fw
+        val range = fw.escUsRange
+        sbEsc.max = range.last - range.first
+        escZones.set(range, fw.throttle.centerUs, !fw.throttle.reverse, sbEsc.paddingLeft, sbEsc.paddingRight)
+        resetSliders() // a new profile can move the range: start again from neutral
     }
 
     private fun ipAddresses(): String {
