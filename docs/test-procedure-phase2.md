@@ -133,18 +133,18 @@ If you can, repeat on 2.4 GHz and on 5 GHz.
 | Test | Date | PC / Wi-Fi band / router | Phone / Android | Result | Notes (times, RTT, loss, gaps) |
 |---|---|---|---|---|---|
 | N1 | 2026-12-11 | PC only | none | pass | Android 15/15, rig 9/9, run during development |
-| N2 | | | | | |
-| N3 | | | | | |
-| N4 | | | | | |
-| N5 | | | | | |
-| N6 | | | | | |
-| N7 | | | | | |
-| N8 | | | | | |
-| N9 | | | | | |
-| N10 | | | | | |
-| N11 | | | | | |
-| N12 | | | | | |
-| N13 | | | | | |
+| N2 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N3 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | passed with the phone's IP |
+| N4 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N5 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N6 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N7 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N8 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N9 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | passed after adding settle_ms 10000 (G29 calibration moved the pedal axes) |
+| N10 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | passed after the SDL signal handler fix |
+| N11 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
+| N12 | | | | open | Wi-Fi covers the whole house, needs a larger area |
+| N13 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
 
 ## Emulator check (done during development, no hardware)
 

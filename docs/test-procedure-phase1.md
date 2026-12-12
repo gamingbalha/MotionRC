@@ -155,18 +155,18 @@ First car, full run. Power: A (phone) or B (car, note the UBEC volts).
 
 | Test | Date | Car / ESC | Board / USB chip | Phone / Android | Power | Result | Notes (times, RTT) |
 |---|---|---|---|---|---|---|---|
-| T0 | | | | | | | |
+| T0 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
 | T1 | 2026-12-11 | none | PC (native build) | none | none | pass | 6/6, run during development |
-| T2 | | | | | | | |
-| T3 | | | | | | | |
-| T4 | | | | | | | |
-| T5 | | | | | | | |
-| T6 | | | | | | | |
-| T7 | | | | | | | |
-| T8 | | | | | | | |
-| T9 | | | | | | | |
-| T10 | | | | | | | |
-| T11 | | | | | | | |
+| T2 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T3 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T4 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | brushless car: all sliders correct. A Hobbywing 1060 drove forward on the brake side too, and did the same on a normal RC receiver: ESC defective |
+| T5 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T6 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T7 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T8 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T9 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T10 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | reported by the tester, no numbers recorded |
+| T11 | 2026-12-12 | not recorded | classic DevKit / CP210x | S24 Ultra / 16 | A | pass | from app screenshots 2026-12-11: USB RTT avg 4.1 to 7.0 ms, max 33.8 ms, 0 rx errors |
 
 Every other car: the car-dependent tests.
 
