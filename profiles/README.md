@@ -21,6 +21,10 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 | `throttle.reverse` | false | Set to true if the motor runs backwards on throttle. |
 | `esc.mode` | `forward_brake` | Only `forward_brake` exists in v1. Reverse modes come with the shifter feature. |
 | `esc.max_throttle_pct` | 30 | Forward throttle limit, enforced in the firmware. Raise it once everything works. |
+| `video.width` / `height` | 1280 / 720 | Picture size. The phone uses the closest size its camera offers. The whole `video` section is optional. |
+| `video.fps` | 60 | Frames per second, 5 to 120. Falls back to the fastest rate the camera offers. More fps means less delay, but more heat. |
+| `video.bitrate_kbps` | 8000 | Data rate, 200 to 50000. Lower it if frames get lost or the control link shows larger gaps. |
+| `video.rotate_deg` | 0 | Turns the picture on the PC: 0, 90, 180 or 270. |
 
 ## Finding your ESC's neutral
 

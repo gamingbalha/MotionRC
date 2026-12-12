@@ -26,7 +26,7 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 |---|---|---|
 | 1 | ESP32 firmware + USB link, Android app skeleton, watchdog tests | **done, hardware tests passed** |
 | 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | **done, hardware tests passed except the range walk (N12)** |
-| 3 | Low-latency video phone to PC | not started |
+| 3 | Low-latency video phone to PC, delay measurement | built, works in the emulator, **hardware tests open** |
 | 4 | IMU to SimHub, filtering, video / motion sync | not started |
 | 5 | Display modes (16:9, 48:9, VR) | not started |
 | 6 | Remote networking (Tailscale) | not started |
@@ -60,6 +60,12 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 - Python 3.8 or newer for `tools/phone_net_check.py` (standard library only).
 - A wheel and pedals that Windows sees as a game controller.
 - PC and phone in the same network, Wi-Fi on 5 GHz recommended.
+
+## Phase 3: what you need in addition
+
+- A phone camera. 60 fps is used if the camera offers it to apps, otherwise the fastest rate it has.
+- Windows with Media Foundation (part of every normal Windows 10 / 11). Windows **N** editions need the "Media Feature Pack" (Settings > Optional features).
+- A network you trust: the video is sent only to the PC that controls the car, but it is **not encrypted** yet (planned for Phase 6).
 
 ## Build and flash the firmware
 
@@ -101,6 +107,7 @@ cd android
 ```
 dotnet run --project rig/RcSimBridge.Rig -- axes
 dotnet run --project rig/RcSimBridge.Rig -- run
+dotnet run --project rig/RcSimBridge.Rig -- run --video
 ```
 
 Commands, input mapping and the live statistics: [`rig/README.md`](rig/README.md).
@@ -109,6 +116,7 @@ Commands, input mapping and the live statistics: [`rig/README.md`](rig/README.md
 
 1. [`docs/test-procedure-phase1.md`](docs/test-procedure-phase1.md) proves the ESP32 watchdog and the app's USB safety behavior, and measures USB latency.
 2. [`docs/test-procedure-phase2.md`](docs/test-procedure-phase2.md) proves the phone's network watchdog and throttle latch, and measures the Wi-Fi link.
+3. [`docs/test-procedure-phase3.md`](docs/test-procedure-phase3.md) checks the video and measures its delay from light to screen.
 
 ## Configuration
 
@@ -116,7 +124,7 @@ One JSON profile per car in `/profiles`. Field reference: [`profiles/README.md`]
 
 ## Dependencies and licenses
 
-This project is MIT licensed. Every dependency was checked for compatibility (2026-12-10). The NuGet licenses were read from each package's metadata, SDL3's from its LICENSE.txt.
+This project is MIT licensed. Every dependency was checked for compatibility (2026-12-10, video packages 2026-12-12). The NuGet licenses were read from each package's metadata, SDL3's from its LICENSE.txt.
 
 | Dependency | Version | Used in | License | Note |
 |---|---|---|---|---|
@@ -132,11 +140,16 @@ This project is MIT licensed. Every dependency was checked for compatibility (20
 | [SDL3](https://github.com/libsdl-org/SDL) | bundled in ppy.SDL3-CS | rig program | zlib | native `SDL3.dll`, joystick input |
 | [Zeroconf](https://github.com/novotnyllc/Zeroconf) | 3.7.16 | rig program | MIT | mDNS discovery |
 | System.Reactive | 5.0.0 | rig program | MIT | pulled in by Zeroconf |
+| [Vortice.MediaFoundation](https://github.com/amerkoleci/Vortice.Windows) | 3.8.3 | rig program | MIT | C# bindings for the Windows video decoder |
+| Vortice.DirectX, Vortice.Mathematics | 3.8.3, 2.1.0 | rig program | MIT | pulled in by Vortice.MediaFoundation |
+| SharpGen.Runtime, SharpGen.Runtime.COM | 2.4.2-beta | rig program | MIT | pulled in by Vortice.MediaFoundation |
 | .NET runtime and SDK | 10 | rig program | MIT | |
 | xUnit, xunit.runner.visualstudio | 2.9.3, 3.1.4 | rig unit tests | Apache 2.0 | tests only |
 | Microsoft.NET.Test.Sdk | 17.14.1 | rig unit tests | MIT | tests only |
 
 **LGPL note (my reading, not legal advice):** the LGPL does not affect the license of this project's source code. If someone distributes a compiled firmware binary, the LGPL asks that users can rebuild it with a modified arduino-esp32. Publishing the full source (this repo) with build instructions covers that.
+
+**H.264 note (my reading, not legal advice):** the video uses the H.264 encoder of the phone and the decoder of Windows. This project ships no codec of its own.
 
 ## License
 

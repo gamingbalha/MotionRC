@@ -25,6 +25,13 @@
     "mode": "forward_brake",
     "max_throttle_pct": 30
   },
+  "video": {
+    "width": 1280,
+    "height": 720,
+    "fps": 60,
+    "bitrate_kbps": 8000,
+    "rotate_deg": 0
+  },
   "input": {
     "steering": { "device": "", "axis": 0, "invert": false, "deadzone": 0.02, "curve": 1.0 },
     "throttle": { "device": "", "axis": 1, "invert": false, "deadzone": 0.05, "curve": 1.0 },
