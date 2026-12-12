@@ -22,7 +22,15 @@ cd ..
 dotnet test rig
 ```
 
-Expected: Android 24 tests pass, rig 20 tests pass.
+Expected: Android 24 tests pass, rig 21 tests pass.
+
+Already run during development. Run it again only after changing code. "Gradle requires JVM 17 or later": your terminal uses an old Java. Point it to Android Studio's Java, only for this PowerShell window:
+
+```
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+```
+
+If the project is on a network share, Gradle may still refuse to build: see "Network drives" in the main README.
 
 ## V2: first picture
 
@@ -87,8 +95,8 @@ Run video for 20 minutes with the phone mounted as on the car. Note the battery 
 
 | Test | Date | Wi-Fi band / monitor Hz | Phone / Android | Result | Notes (size, fps, delay, gaps) |
 |---|---|---|---|---|---|
-| V1 | 2026-12-12 | PC only | none | pass | Android 24/24, rig 20/20, run during development |
-| V2 | | | | open | |
+| V1 | 2026-12-12 | PC only | none | pass | Android 24/24, rig 21/21, run during development |
+| V2 | 2026-12-12 | 5Ghz | S24U/16 | pass | 1280x720 60fps 8mbits 0  abt. 100ms |
 | V3 | | | | open | |
 | V4 | | | | open | |
 | V5 | | | | open | |
