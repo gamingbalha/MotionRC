@@ -123,6 +123,151 @@ public class ProfileTests
     }
 }
 
+public class VideoTests
+{
+    private static byte[] Hex(string s) => Convert.FromHexString(s.Replace(" ", ""));
+
+    [Fact]
+    public void PacketsMatchTheTestVectors() // PROTOCOL.md 3.4
+    {
+        Assert.Equal(Hex("52 42 01 07 02 00 00 00 E8 03 00 00 00 00 00 00 01 00 00 00"), Protocol.EncodeVideoRequest(2, 1000, true));
+        Assert.Equal(new Protocol.VideoStatusData(1000, 3, 1, 1280, 720, 60, 600, 9000), Protocol.TryVideoStatus(Hex(
+            "52 42 01 08 03 00 00 00 40 4B 4C 00 00 00 00 00 E8 03 00 00 00 00 00 00 03 01 00 05 D0 02 3C 00 58 02 00 00 28 23 00 00")));
+        var packet = Hex("52 42 01 09 09 00 00 00 40 4B 4C 00 00 00 00 00 02 01 00 00 01 00 02 00 30 24 4C 00 00 00 00 00 01 00 00 00 AA BB");
+        Assert.True(Protocol.TryVideo(packet, out var v));
+        Assert.Equal(new Protocol.VideoHeader(258, 1, 2, 4_990_000, true), v);
+        Assert.Equal(new byte[] { 0xAA, 0xBB }, packet[Protocol.VideoHeaderSize..]);
+        Assert.False(Protocol.TryVideo(packet.AsSpan(0, 36), out _)); // no data
+    }
+
+    private static byte[]? Add(FrameAssembler a, uint id, ushort index, ushort count, bool key = false) =>
+        a.Add(new Protocol.VideoHeader(id, index, count, 0, key),
+            Enumerable.Repeat((byte)(index + 1), index < count - 1 ? Protocol.VideoData : 10).ToArray());
+
+    [Fact]
+    public void AssemblesFragmentsInAnyOrder()
+    {
+        var a = new FrameAssembler();
+        Assert.Null(Add(a, 7, 2, 3, key: true));
+        Assert.Null(Add(a, 7, 0, 3, key: true));
+        Assert.Null(Add(a, 7, 0, 3, key: true)); // duplicate
+        var f = Add(a, 7, 1, 3, key: true);
+        Assert.Equal(2 * Protocol.VideoData + 10, f!.Length);
+        Assert.Equal((1, 2, 3), (f[0], f[Protocol.VideoData], f[^1]));
+        Assert.Null(Add(a, 7, 1, 3, key: true)); // late
+        Assert.NotNull(Add(a, 8, 0, 1));
+        Assert.Equal(0, a.FramesLost);
+    }
+
+    [Fact]
+    public void WaitsForAKeyFrameAfterALoss()
+    {
+        var a = new FrameAssembler();
+        Assert.True(a.NeedKey);
+        Assert.Null(Add(a, 1, 0, 1)); // a decoder cannot start here
+        Assert.NotNull(Add(a, 2, 0, 1, key: true));
+        Assert.False(a.NeedKey);
+        Assert.Null(Add(a, 3, 0, 2)); // second half never comes
+        Assert.Null(Add(a, 4, 0, 1));
+        Assert.True(a.NeedKey);
+        Assert.Equal(1, a.FramesLost);
+        Assert.Null(Add(a, 3, 1, 2)); // too late now
+        Assert.NotNull(Add(a, 5, 0, 1, key: true));
+        Assert.Null(Add(a, 8, 0, 1)); // 6 and 7 missing completely
+        Assert.Equal(3, a.FramesLost);
+        a.Restart(); // app restarted, counts from 0
+        Assert.NotNull(Add(a, 0, 0, 1, key: true));
+        Assert.Equal(3, a.FramesLost);
+    }
+
+    [Fact]
+    public void IgnoresBrokenFragments()
+    {
+        var a = new FrameAssembler();
+        Assert.Null(a.Add(new Protocol.VideoHeader(1, 0, 0, 0, true), new byte[5]));
+        Assert.Null(a.Add(new Protocol.VideoHeader(1, 2, 2, 0, true), new byte[5]));
+        Assert.Null(a.Add(new Protocol.VideoHeader(1, 0, 2, 0, true), new byte[5])); // only the last one may be short
+        Assert.Null(a.Add(new Protocol.VideoHeader(1, 0, 60000, 0, true), new byte[Protocol.VideoData]));
+        Assert.Null(a.Add(new Protocol.VideoHeader(1, 0, 1, 0, true), new byte[Protocol.VideoData + 1]));
+        Assert.NotNull(Add(a, 1, 0, 1, key: true));
+    }
+
+    [Fact]
+    public void ClockUsesTheFastestRoundTrip()
+    {
+        var c = new ClockSync(); // the phone's clock is 1,000,000 ahead
+        c.Add(100, 1_000_100 + 1000, 100 + 2000);
+        Assert.Equal(1_000_000, c.OffsetUs);
+        c.Add(10_000, 1_010_000 + 30_000, 10_000 + 31_000); // slow on the way there only: would be 14.5 ms off
+        Assert.Equal(1_000_000, c.OffsetUs);
+        Assert.Equal(31_000, c.LastRttUs);
+    }
+
+    [Theory]
+    [InlineData(60)]
+    [InlineData(230)]
+    public void FlashMeterFindsTheDelay(int delayMs)
+    {
+        var m = new FlashMeter(_ => 100);
+        var history = new Queue<double>();
+        for (long ms = 0; ms < 20_000; ms++)
+        {
+            if (m.Due(ms * 1000)) m.Switched(ms * 1000);
+            history.Enqueue(m.White ? 180 : 40); // what the camera sees
+            if (history.Count > delayMs && history.Dequeue() is var seen && ms % 16 == 0) m.Shown(seen, ms * 1000);
+        }
+        Assert.InRange(m.SamplesMs.Count, 20, 25);
+        Assert.All(m.SamplesMs, s => Assert.InRange(s, delayMs - 1, delayMs + 17));
+        Assert.Equal(0, m.Missed);
+    }
+
+    [Fact]
+    public void FlashMeterReportsNothingWithoutContrast()
+    {
+        var m = new FlashMeter(_ => 0);
+        for (long ms = 0; ms < 10_000; ms++)
+        {
+            if (m.Due(ms * 1000)) m.Switched(ms * 1000);
+            m.Shown(100 + ms % 10, ms * 1000); // the camera looks somewhere else
+        }
+        Assert.Empty(m.SamplesMs);
+    }
+
+    [Fact]
+    public void VideoSectionIsOptionalAndChecked()
+    {
+        var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "default.json"));
+        var node = System.Text.Json.Nodes.JsonNode.Parse(text)!.AsObject();
+        node.Remove("video");
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, node.ToJsonString());
+            Assert.Null(ProfileLoader.Load(path).Profile.Video);
+            node["video"] = new System.Text.Json.Nodes.JsonObject { ["rotate_deg"] = 180 };
+            File.WriteAllText(path, node.ToJsonString());
+            Assert.Equal(new VideoMap(RotateDeg: 180), ProfileLoader.Load(path).Profile.Video);
+            node["video"]!["rotate_deg"] = 45;
+            File.WriteAllText(path, node.ToJsonString());
+            Assert.Throws<InvalidDataException>(() => ProfileLoader.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void VideoKeepsItsShape()
+    {
+        var area = new SDL.SDL_FRect { w = 1000, h = 1000 };
+        var f = VideoWindow.Fit(1280, 720, 0, area);
+        Assert.Equal((0f, 1000f, 562.5f), (f.x, f.w, f.h));
+        f = VideoWindow.Fit(1280, 720, 90, area); // turned: the long side is up, so the width limits it
+        Assert.Equal((1000f, 562.5f), (f.w, f.h));
+    }
+}
+
 public class PhoneLinkTests
 {
     [Fact]

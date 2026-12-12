@@ -1,6 +1,6 @@
 # Rig program
 
-Reads the wheel and pedals on the Windows PC and sends them to the phone on the car, 100 times per second over UDP. Also pushes the car profile to the phone and shows live link statistics.
+Reads the wheel and pedals on the Windows PC and sends them to the phone on the car, 100 times per second over UDP. Also pushes the car profile to the phone and shows live link statistics. `rig video` shows the phone's camera.
 
 ## Needs
 
@@ -23,6 +23,7 @@ dotnet run --project rig/RcSimBridge.Rig -- run --profile profiles/mycar.json
 - `dotnet run --project <folder>` builds the program if needed and starts it. Everything after `--` goes to the program, not to `dotnet`.
 - `axes` shows every connected controller with the live value of each axis. Use it to fill in the profile's `input` section.
 - `run` drives the car. Without `--phone` it searches the phone via mDNS for 3 seconds. With `--phone` it uses the IP address the app shows ("Listening on ..."), port 47100 unless you give one (`192.168.1.50:47100`).
+- `run --video` also opens the video window, see [Video](#video).
 - **Ctrl+C** stops and sends neutral at once. Closing the window also works: the phone then sends neutral after its network timeout (300 ms).
 
 **Windows firewall:** the first start may show a firewall prompt. Allow it for **private** networks. mDNS (UDP port 5353) and the status packets from the phone need it. If no phone is found and no status arrives, the firewall is the first suspect; `--phone <ip>` still needs the status packets to get through.
@@ -56,6 +57,30 @@ Pedals that share one combined axis (an old Windows option for some wheels) are 
 | RTT | PC to phone and back over Wi-Fi, last / min / avg / max of the last 50 pings (5 per second) |
 | Loss | control packets that never arrived or arrived late, status packets lost, largest gap between packets in the last second |
 
+## Video
+
+```
+dotnet run --project rig/RcSimBridge.Rig -- video
+dotnet run --project rig/RcSimBridge.Rig -- video --latency
+dotnet run --project rig/RcSimBridge.Rig -- video --check 300
+```
+
+- Turn on **Video to the PC (camera)** in the app first. The phone sends video only to the PC that controls the car, so `run` must be running too.
+- `video` opens the window. Keys: **S** statistics on / off, **F** full screen, **Esc** close.
+- `--latency` measures the real delay from light to screen: the window switches between black and white about once per second and the phone films it. Steps: [`docs/test-procedure-phase3.md`](../docs/test-procedure-phase3.md), V4.
+- `--check 300` opens no window, receives 300 frames and prints the numbers.
+- Size, frame rate, data rate and rotation are in the profile's `video` section.
+- Video runs in its own process with its own UDP port (47101). If it hangs or crashes, the control program keeps running.
+
+| Value in the window | Meaning |
+|---|---|
+| fps | frames shown per second / frames per second the camera was set to |
+| lost | frames dropped because a packet was missing (the picture holds until the next key frame) |
+| Camera to PC | delay from the capture to the PC's graphics card, **without** the monitor |
+| encode, decode | the phone's and the PC's share of it |
+| RTT | packet time to the phone and back |
+| PHONE HEAT LEVEL | only shown when Android reports that the phone is getting hot (1 to 6) |
+
 ## Safety behavior
 
 - A mapped device or axis missing (unplugged, wrong name or number): the program sends **neutral**, never a guessed value.
@@ -70,4 +95,4 @@ Pedals that share one combined axis (an old Windows option for some wheels) are 
 dotnet test rig
 ```
 
-Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch and loading `profiles/default.json`.
+Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch, loading `profiles/default.json`, putting video frames together, and the delay measurement.

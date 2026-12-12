@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <PackageReference Include="Vortice.MediaFoundation" Version="3.8.3" />
     <PackageReference Include="Zeroconf" Version="3.7.16" />
   </ItemGroup>
 

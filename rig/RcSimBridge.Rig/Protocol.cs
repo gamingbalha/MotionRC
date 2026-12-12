@@ -17,9 +17,21 @@ internal static class Protocol
     public const byte Pong = 4;
     public const byte Status = 5;
 
+    public const int VideoPort = 47101;
+    public const byte VideoRequest = 7;
+    public const byte VideoStatus = 8;
+    public const byte Video = 9;
+    public const int VideoHeaderSize = HeaderSize + 20;
+    public const int VideoData = 1164; // data bytes in every fragment but the last
+
     public readonly record struct Header(byte Type, uint Seq, ulong TimestampUs);
 
     public readonly record struct PongData(uint PingSeq, ulong PingTimestampUs);
+
+    public readonly record struct VideoHeader(uint FrameId, ushort Index, ushort Count, ulong CaptureUs, bool Key);
+
+    public sealed record VideoStatusData(
+        ulong RequestUs, byte State, byte Thermal, ushort Width, ushort Height, ushort Fps, uint Frames, uint EncodeUs);
 
     public sealed record StatusData(
         byte PhoneState, bool Usb, byte Esp32State, bool Esp32ConfigOk, uint ConfigId,
@@ -98,6 +110,37 @@ internal static class Protocol
             UsbRttUs: BinaryPrimitives.ReadUInt32LittleEndian(b[40..]),
             MaxGapMs: BinaryPrimitives.ReadUInt16LittleEndian(b[44..]),
             Flags: b[46]);
+    }
+
+    public static byte[] EncodeVideoRequest(uint seq, ulong timestampUs, bool key)
+    {
+        var b = Packet(VideoRequest, seq, timestampUs, 4);
+        b[16] = (byte)(key ? 1 : 0);
+        return b;
+    }
+
+    public static VideoStatusData? TryVideoStatus(ReadOnlySpan<byte> b) => b.Length < HeaderSize + 24 ? null : new VideoStatusData(
+        RequestUs: BinaryPrimitives.ReadUInt64LittleEndian(b[16..]),
+        State: b[24],
+        Thermal: b[25],
+        Width: BinaryPrimitives.ReadUInt16LittleEndian(b[26..]),
+        Height: BinaryPrimitives.ReadUInt16LittleEndian(b[28..]),
+        Fps: BinaryPrimitives.ReadUInt16LittleEndian(b[30..]),
+        Frames: BinaryPrimitives.ReadUInt32LittleEndian(b[32..]),
+        EncodeUs: BinaryPrimitives.ReadUInt32LittleEndian(b[36..]));
+
+    /// <summary>Fields of a VIDEO packet. Its H.264 data starts at <see cref="VideoHeaderSize"/>.</summary>
+    public static bool TryVideo(ReadOnlySpan<byte> b, out VideoHeader v)
+    {
+        v = default;
+        if (b.Length <= VideoHeaderSize) return false;
+        v = new VideoHeader(
+            BinaryPrimitives.ReadUInt32LittleEndian(b[16..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(b[20..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(b[22..]),
+            BinaryPrimitives.ReadUInt64LittleEndian(b[24..]),
+            (b[32] & 1) != 0);
+        return true;
     }
 
     public static readonly string[] PhoneStates = ["NO CONTROLLER", "DRIVING", "NETWORK TIMEOUT", "MANUAL TEST"];

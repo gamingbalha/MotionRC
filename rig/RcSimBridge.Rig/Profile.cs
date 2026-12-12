@@ -8,7 +8,10 @@ internal sealed record AxisMap(string Device, int Axis, bool Invert, double Dead
 internal sealed record InputMap(AxisMap Steering, AxisMap Throttle, AxisMap Brake, int SettleMs);
 
 /// <summary>The part of a car profile the rig program uses. The phone reads the rest.</summary>
-internal sealed record RigProfile(string Name, int ControlRateHz, InputMap Input);
+internal sealed record RigProfile(string Name, int ControlRateHz, InputMap Input, VideoMap? Video = null);
+
+/// <summary>Optional section: profiles from before Phase 3 do not have it.</summary>
+internal sealed record VideoMap(int Width = 1280, int Height = 720, int Fps = 60, int BitrateKbps = 8000, int RotateDeg = 0);
 
 internal static class ProfileLoader
 {
@@ -45,6 +48,12 @@ internal static class ProfileLoader
             if (m.Deadzone is < 0 or > 0.9) throw new InvalidDataException($"input.{name}.deadzone must be 0..0.9");
             if (m.Curve is < 0.2 or > 5) throw new InvalidDataException($"input.{name}.curve must be 0.2..5");
         }
+        var v = p.Video ?? new VideoMap();
+        if (v.Width is < 320 or > 3840 || v.Height is < 240 or > 2160 || v.Width % 2 != 0 || v.Height % 2 != 0)
+            throw new InvalidDataException("video: width must be 320..3840 and height 240..2160, both even");
+        if (v.Fps is < 5 or > 120) throw new InvalidDataException("video.fps must be 5..120");
+        if (v.BitrateKbps is < 200 or > 50000) throw new InvalidDataException("video.bitrate_kbps must be 200..50000");
+        if (v.RotateDeg is not (0 or 90 or 180 or 270)) throw new InvalidDataException("video.rotate_deg must be 0, 90, 180 or 270");
         // One Wi-Fi frame without IP fragmentation (PROTOCOL.md 2.2).
         if (Protocol.HeaderSize + 4 + json.Length > 1200)
             throw new InvalidDataException($"profile is {json.Length} bytes minified, the limit is {1200 - Protocol.HeaderSize - 4}");

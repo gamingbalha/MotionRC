@@ -8,6 +8,7 @@ return args.FirstOrDefault() switch
 {
     "axes" => Commands.Axes(),
     "run" => await Commands.Run(args[1..]),
+    "video" => await Commands.Video(args[1..]),
     _ => Commands.Help(),
 };
 
@@ -19,10 +20,16 @@ internal static class Commands
             Usage:
               rig axes
                   Live view of all wheel and pedal axes. Use it to find the axis numbers for the profile.
-              rig run [--profile <file>] [--phone <ip[:port]>]
+              rig run [--profile <file>] [--phone <ip[:port]>] [--video]
                   Drive the car.
                   --profile  car profile (default: profiles/default.json, so run it from the repo root)
                   --phone    phone address shown in the app. Without it the phone is found via mDNS.
+                  --video    also open the video window
+              rig video [--profile <file>] [--phone <ip>] [--latency | --check <frames>]
+                  Show the phone's camera. Needs 'rig run' on the same PC and the video switch in the app.
+                  Keys: F full screen, S numbers on / off, Esc quit.
+                  --latency  measure the delay from light to screen: point the camera at the window
+                  --check    no window: receive that many frames, print the numbers
             """);
         return 2;
     }
@@ -75,12 +82,14 @@ internal static class Commands
     {
         var profilePath = Path.Combine("profiles", "default.json");
         string? phoneArg = null;
+        var video = false;
         for (var i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
                 case "--profile" when i + 1 < args.Length: profilePath = args[++i]; break;
                 case "--phone" when i + 1 < args.Length: phoneArg = args[++i]; break;
+                case "--video": video = true; break;
                 default:
                     Console.Error.WriteLine($"Unknown argument: {args[i]}");
                     return Help();
@@ -99,33 +108,12 @@ internal static class Commands
             return 1;
         }
 
-        IPEndPoint phone;
-        if (phoneArg != null)
-        {
-            if (!IPEndPoint.TryParse(phoneArg, out var ep))
-            {
-                Console.Error.WriteLine($"Not an IP address: {phoneArg}");
-                return 1;
-            }
-            if (ep.Port == 0) ep.Port = Protocol.Port;
-            phone = ep;
-        }
-        else
-        {
-            Console.WriteLine("Searching for the phone via mDNS (3 s). Allow the firewall prompt if Windows shows one.");
-            var found = await PhoneLink.DiscoverAsync(TimeSpan.FromSeconds(3));
-            if (found.Count != 1)
-            {
-                Console.Error.WriteLine(found.Count == 0
-                    ? "No phone found. Is the app running and on the same Wi-Fi? Or pass --phone <ip> as shown in the app."
-                    : "More than one phone found, pick one with --phone:");
-                foreach (var (name, endpoint) in found) Console.Error.WriteLine($"  {endpoint}  {name}");
-                return 1;
-            }
-            phone = found[0].Endpoint;
-        }
+        if (await FindPhone(phoneArg) is not { } phone) return 1;
 
         StopOnCtrlC();
+        // Its own process: whatever happens to the video, the control loop below keeps running.
+        // Ctrl+C reaches both, they share this console.
+        if (video) Process.Start(Environment.ProcessPath!, ["video", "--profile", profilePath, "--phone", phone.Address.ToString()]);
         using var joy = new Joysticks();
         using var link = new PhoneLink(phone);
         Drive(profile, json, joy, link);
@@ -138,6 +126,75 @@ internal static class Commands
         }
         Console.WriteLine("Stopped, neutral sent.");
         return 0;
+    }
+
+    public static async Task<int> Video(string[] args)
+    {
+        var profilePath = Path.Combine("profiles", "default.json");
+        string? phoneArg = null;
+        var latency = false;
+        var check = 0;
+        for (var i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--profile" when i + 1 < args.Length: profilePath = args[++i]; break;
+                case "--phone" when i + 1 < args.Length: phoneArg = args[++i]; break;
+                case "--latency": latency = true; break;
+                case "--check" when i + 1 < args.Length && int.TryParse(args[i + 1], out check) && check > 0: i++; break;
+                default:
+                    Console.Error.WriteLine($"Unknown argument: {args[i]}");
+                    return Help();
+            }
+        }
+
+        int rotate;
+        try
+        {
+            rotate = ProfileLoader.Load(profilePath).Profile.Video?.RotateDeg ?? 0;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Cannot load the profile: {e.Message}");
+            return 1;
+        }
+        if (await FindPhone(phoneArg) is not { } phone) return 1;
+        StopOnCtrlC();
+        return check > 0 ? VideoWindow.Check(phone.Address, check, () => stop) : RunOnNewThread(() => VideoWindow.Show(phone.Address, rotate, latency, () => stop));
+    }
+
+    /// <summary>Windows ties a window to the thread that made it. After an await we may be on a pool thread, so use our own.</summary>
+    private static int RunOnNewThread(Func<int> work)
+    {
+        var result = 1;
+        var t = new Thread(() => result = work());
+        t.Start();
+        t.Join();
+        return result;
+    }
+
+    /// <summary>The phone from --phone, or the only one found via mDNS. Explains the problem and returns null otherwise.</summary>
+    private static async Task<IPEndPoint?> FindPhone(string? phoneArg)
+    {
+        if (phoneArg != null)
+        {
+            if (!IPEndPoint.TryParse(phoneArg, out var ep))
+            {
+                Console.Error.WriteLine($"Not an IP address: {phoneArg}");
+                return null;
+            }
+            if (ep.Port == 0) ep.Port = Protocol.Port;
+            return ep;
+        }
+
+        Console.WriteLine("Searching for the phone via mDNS (3 s). Allow the firewall prompt if Windows shows one.");
+        var found = await PhoneLink.DiscoverAsync(TimeSpan.FromSeconds(3));
+        if (found.Count == 1) return found[0].Endpoint;
+        Console.Error.WriteLine(found.Count == 0
+            ? "No phone found. Is the app running and on the same Wi-Fi? Or pass --phone <ip> as shown in the app."
+            : "More than one phone found, pick one with --phone:");
+        foreach (var (name, endpoint) in found) Console.Error.WriteLine($"  {endpoint}  {name}");
+        return null;
     }
 
     private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link)
