@@ -101,7 +101,8 @@ internal sealed class PhoneLink : IDisposable
                 case Protocol.Status:
                     var s = Protocol.TryStatus(data);
                     if (s == null) break;
-                    if (haveStatusSeq)
+                    // After a pause accept any number: a restarted app counts from 0 again.
+                    if (haveStatusSeq && now - (ulong)lastStatusUs < 1_000_000)
                     {
                         var d = (int)(h.Seq - lastStatusSeq); // signed 32 bit difference
                         if (d <= 0) break; // late or duplicate

@@ -122,3 +122,32 @@ public class ProfileTests
         }
     }
 }
+
+public class PhoneLinkTests
+{
+    [Fact]
+    public void StatusComesBackAfterThePhoneAppRestarts()
+    {
+        using var phone = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 0));
+        using var link = new PhoneLink((System.Net.IPEndPoint)phone.Client.LocalEndPoint!);
+        link.SendPing();
+        var pc = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+        phone.Receive(ref pc);
+
+        bool Accepts(uint seq)
+        {
+            var before = Interlocked.Read(ref link.StatusReceived);
+            var b = new byte[48];
+            new byte[] { (byte)'R', (byte)'B', 1, 5 }.CopyTo(b, 0);
+            BitConverter.TryWriteBytes(b.AsSpan(4), seq);
+            phone.Send(b, b.Length, pc);
+            return SpinWait.SpinUntil(() => Interlocked.Read(ref link.StatusReceived) > before, 200);
+        }
+
+        Assert.True(Accepts(500));
+        Assert.False(Accepts(499)); // late
+        Thread.Sleep(1100); // the app restarts and counts from 0 again
+        Assert.True(Accepts(0));
+        Assert.Equal(0, link.StatusLost);
+    }
+}
