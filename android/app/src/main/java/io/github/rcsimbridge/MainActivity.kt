@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var sbBrake: SeekBar
     private lateinit var sbEsc: SeekBar
     private lateinit var escZones: ZoneBar
+    private var cmd = NetControl.NEUTRAL // manual command, changed only by drive()
     private var escFw: FirmwareConfig? = null // profile the ESC µs slider is set up for
 
     // UI rate calculation
@@ -104,24 +105,16 @@ class MainActivity : Activity() {
         swManual.setOnCheckedChangeListener { _, on -> setManual(on) }
         swPause.setOnCheckedChangeListener { _, on -> bridge?.setPaused(on) }
         findViewById<Button>(R.id.neutral).setOnClickListener { resetSliders() }
-        sbSteer.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.steer = v - 1000 } })
-        sbThrottle.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.throttle = v } })
-        sbBrake.setOnSeekBarChangeListener(slider { v -> bridge?.let { it.brake = v } })
-        sbEsc.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-                val fw = escFw ?: return
-                if (!fromUser) return
-                // Drives through the throttle and brake sliders, so the profile limits apply unchanged.
-                val (thr, brk) = fw.commandForEscUs(fw.escUsRange.first + progress)
-                sbBrake.progress = brk
-                sbThrottle.progress = thr
-            }
-
-            override fun onStartTrackingTouch(sb: SeekBar) {}
-            override fun onStopTrackingTouch(sb: SeekBar) {}
+        sbSteer.setOnSeekBarChangeListener(slider { v -> drive(cmd.copy(steer = v - 1000)) })
+        sbThrottle.setOnSeekBarChangeListener(slider { v -> drive(cmd.copy(throttle = v, fullRange = false)) })
+        sbBrake.setOnSeekBarChangeListener(slider { v ->
+            // Full range belongs to the ESC pulse slider only: leaving it drops its throttle.
+            drive(cmd.copy(throttle = if (cmd.fullRange) 0 else cmd.throttle, brake = v, fullRange = false))
+        })
+        sbEsc.setOnSeekBarChangeListener(slider { v ->
+            escFw?.let { drive(it.commandForEscUs(it.throttle.minUs + v, cmd.steer)) }
         })
         setManual(false)
-        updateLabels()
     }
 
     private fun startBridge(connect: Boolean) {
@@ -161,31 +154,33 @@ class MainActivity : Activity() {
         sbEsc.isEnabled = on
     }
 
-    private fun resetSliders() {
-        sbSteer.progress = 1000
-        sbThrottle.progress = 0
-        sbBrake.progress = 0
-    }
+    private fun resetSliders() = drive(NetControl.NEUTRAL)
 
-    private fun updateLabels() {
+    /** The only place that changes the manual command. Moves all sliders to match it. */
+    private fun drive(c: UdpProtocol.Control) {
+        cmd = c
+        bridge?.manual = c
+        sbSteer.progress = c.steer + 1000
+        sbThrottle.progress = if (c.fullRange) 0 else c.throttle // full range is not on the throttle slider's scale
+        sbBrake.progress = c.brake
         findViewById<TextView>(R.id.steerLabel).text = "Steering: ${sbSteer.progress - 1000}"
         findViewById<TextView>(R.id.throttleLabel).text = "Throttle: ${sbThrottle.progress}"
         findViewById<TextView>(R.id.brakeLabel).text = "Brake: ${sbBrake.progress}"
         val fw = escFw ?: return
-        val us = fw.escUs(sbThrottle.progress, sbBrake.progress)
-        sbEsc.progress = us - fw.escUsRange.first // fromUser = false, so this does not drive
+        val us = fw.escUs(c)
+        sbEsc.progress = us - fw.throttle.minUs
         val zone = when {
-            sbBrake.progress > 0 -> "brake / reverse"
-            sbThrottle.progress * fw.maxThrottlePct / 100 > 0 -> "forward"
-            else -> "neutral"
+            c.brake > 0 -> "brake / reverse"
+            us == fw.throttle.centerUs -> "neutral"
+            c.fullRange && c.throttle > 10 * fw.maxThrottlePct -> "forward, ABOVE the ${fw.maxThrottlePct} % limit"
+            else -> "forward"
         }
-        findViewById<TextView>(R.id.escLabel).text = "ESC pulse (find your ESC's neutral): $us µs, profile expects $zone"
+        findViewById<TextView>(R.id.escLabel).text = "ESC pulse (no throttle limit!): $us µs, profile expects $zone"
     }
 
     private fun slider(onValue: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
-            onValue(progress)
-            updateLabels()
+            if (fromUser) onValue(progress) // drive() moves the sliders too, that must not drive again
         }
 
         override fun onStartTrackingTouch(sb: SeekBar) {}
@@ -271,7 +266,7 @@ class MainActivity : Activity() {
 
     private fun setupEscSlider(fw: FirmwareConfig) {
         escFw = fw
-        val range = fw.escUsRange
+        val range = fw.throttle.minUs..fw.throttle.maxUs
         sbEsc.max = range.last - range.first
         escZones.set(range, fw.throttle.centerUs, !fw.throttle.reverse, sbEsc.paddingLeft, sbEsc.paddingRight)
         resetSliders() // a new profile can move the range: start again from neutral

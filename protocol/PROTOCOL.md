@@ -59,7 +59,7 @@ K,1,50,2000,250,1000,1500,2000,0,1000,1500,2000,0,0,30*79
 | `s_rev` | 0 or 1 | Reverse steering direction. |
 | `t_min`, `t_center`, `t_max`, `t_rev` | as above | Same for the ESC (throttle) channel. |
 | `esc_mode` | 0 | `0` = forward/brake. Other values are reserved for the shifter / reverse feature and rejected in v1. |
-| `max_thr_pct` | 0..100 | Forward throttle limit, enforced in the firmware. |
+| `max_thr_pct` | 0..100 | Forward throttle limit, enforced in the firmware (except for `C` lines with the full range flag). |
 
 **`C` fields**
 
@@ -68,7 +68,7 @@ K,1,50,2000,250,1000,1500,2000,0,1000,1500,2000,0,0,30*79
 | `steer` | -1000..1000 | -1000 full left, 0 center, 1000 full right. |
 | `throttle` | 0..1000 | Throttle pedal. |
 | `brake` | 0..1000 | Brake pedal. **Brake wins**: if `brake > 0`, throttle is ignored. |
-| `flags` | 0 | Reserved (gear, reverse request, ...). Must be 0 in v1. |
+| `flags` | 0 or 1 | Bit 0 = full range: `max_thr_pct` is skipped for this command. For bench calibration only (the app's ESC pulse slider); commands from the network always use 0. The throttle latch and the watchdog still apply. Needs firmware 0.2.0, older firmware rejects the line and goes to `FAILSAFE`. Other bits are reserved and must be 0. |
 
 ### 1.3 ESP32 to phone
 
@@ -116,7 +116,7 @@ pulse = center + f * (center - min) / 1000    when f < 0
 ```
 
 - Steering: `f = steer`.
-- ESC: `f = -brake` if `brake > 0`, else `f = throttle * max_thr_pct / 100`.
+- ESC: `f = -brake` if `brake > 0`, else `f = throttle * max_thr_pct / 100` (with the full range flag: `f = throttle`).
 
 In forward/brake mode, pulses below center are the brake zone. **Program your ESC to forward/brake (no reverse).** If the ESC allows reverse, the brake pedal can engage reverse.
 

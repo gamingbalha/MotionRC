@@ -55,7 +55,7 @@ Already run during development (see the results table). Run it again only after 
 ## T2: connect without resetting the board (DTR / RTS)
 
 1. Plug the ESP32 into the phone. Android asks to open RC Sim Bridge: allow it (tick "always" if offered).
-2. Check: "Firmware 0.1.0 on esp32 ..." appears, then the state goes `ARMING` (2 s) then `ACTIVE`, "config OK".
+2. Check: "Firmware 0.2.0 on esp32 ..." appears, then the state goes `ARMING` (2 s) then `ACTIVE`, "config OK".
 3. Press **Disconnect**, wait 10 s, press **Connect**.
 
 Expected: "uptime at hello" keeps growing (for example 25 s, then 37 s). **Fail:** it restarts near 0 s on every connect. Then opening the port resets the board: note the board and USB chip and report it.
@@ -76,7 +76,7 @@ Expected: state `ARMING` for about 2 s, the ESC beeps or blinks its "armed" sign
 2. Steering slider full left / right: the servo moves to both ends without buzzing against its end stop. If it buzzes, reduce `min_us` / `max_us` in the profile.
 3. Throttle slider to 1000: ESC shows **1650 µs** (30 % of 1500..2000). The wheels spin slowly.
 4. Brake slider up while throttle is up: ESC goes **below 1500 µs** (brake wins).
-5. Press **Neutral**.
+5. Press **Neutral**. The **ESC pulse** slider has no throttle limit (it goes to the profile's `max_us`, full power), so leave it alone here. It is for finding an ESC's neutral, see `profiles/README.md`.
 6. Move the steering slider quickly from end to end about ten times. Expected: the ESP32 does not reset (no new "Firmware ..." line with "uptime at hello" near 0, no "Last reset: BROWNOUT"). A reset here means the servo's current reaches the ESP32's supply: check the wiring against `wiring.md`.
 
 ## T5: ESP32 watchdog, measured (commands paused, USB stays connected)

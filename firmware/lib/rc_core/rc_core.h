@@ -36,6 +36,7 @@ struct Command {
   int16_t steer;      // -1000..1000
   uint16_t throttle;  // 0..1000
   uint16_t brake;     // 0..1000
+  bool full_range;    // flags bit 0: skip max_thr_pct (bench calibration only)
 };
 
 enum class Msg : uint8_t { Invalid, Version, Config, Command, Ping };

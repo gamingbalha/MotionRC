@@ -1,9 +1,11 @@
 package io.github.rcsimbridge
 
+import io.github.rcsimbridge.UdpProtocol.Control
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The µs dev slider must land exactly on the pulse it shows, and never beyond the profile's limits. */
+/** The ESC pulse slider must land exactly on the pulse it shows. Only it may pass max_throttle_pct. */
 class EscPulseTest {
 
     private fun cfg(center: Int, reverse: Boolean, pct: Int) = FirmwareConfig(
@@ -14,24 +16,30 @@ class EscPulseTest {
     )
 
     @Test
-    fun rangeRespectsMaxThrottle() {
-        assertEquals(1000..1650, cfg(1500, false, 30).escUsRange)
-        assertEquals(1350..2000, cfg(1500, true, 30).escUsRange)
-        assertEquals(1000..1500, cfg(1500, false, 0).escUsRange)
+    fun throttleSliderKeepsTheLimit() {
+        assertEquals(1650, cfg(1500, false, 30).escUs(Control(0, 1000, 0)))
+        assertEquals(1350, cfg(1500, true, 30).escUs(Control(0, 1000, 0)))
     }
 
     @Test
-    fun everyPulseRoundTrips() {
-        for (c in listOf(cfg(1500, false, 30), cfg(1500, true, 30), cfg(1680, true, 30), cfg(1500, false, 100), cfg(1440, false, 7))) {
-            for (us in c.escUsRange) {
-                val (thr, brk) = c.commandForEscUs(us)
-                assertEquals("$c at $us", us, c.escUs(thr, brk))
+    fun everyPulseFromMinToMaxRoundTrips() {
+        for (c in listOf(cfg(1500, false, 30), cfg(1500, true, 30), cfg(1680, true, 30), cfg(1440, false, 0))) {
+            for (us in 1000..2000) {
+                val cmd = c.commandForEscUs(us, 0)
+                assertEquals("$c at $us", us, c.escUs(cmd))
+                assertTrue("in range: $cmd", cmd.throttle in 0..1000 && cmd.brake in 0..1000)
             }
         }
     }
 
     @Test
     fun centerIsNeutral() {
-        assertEquals(Pair(0, 0), cfg(1500, false, 30).commandForEscUs(1500))
+        assertEquals(Control(200, 0, 0), cfg(1500, false, 30).commandForEscUs(1500, 200))
+    }
+
+    @Test
+    fun onlyFullRangeSetsTheFlag() {
+        assertEquals(LineProtocol.frame("C,0,1000,0,1"), LineProtocol.command(0, 1000, 0, fullRange = true))
+        assertEquals(LineProtocol.frame("C,0,1000,0,0"), LineProtocol.command(0, 1000, 0))
     }
 }

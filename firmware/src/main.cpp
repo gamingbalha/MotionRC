@@ -17,7 +17,7 @@
 #define USB_BAUD 115200
 #endif
 
-static const char* const kFwVersion = "0.1.0";
+static const char* const kFwVersion = "0.2.0";
 // 14 bit is the highest LEDC resolution the ESP32-S3 has (the classic ESP32 goes to 20).
 static const ledc_timer_bit_t kPwmBits = LEDC_TIMER_14_BIT;
 static const ledc_channel_t kSteerChannel = LEDC_CHANNEL_0;

@@ -61,7 +61,7 @@ static void test_rejects_bad_lines() {
   TEST_ASSERT_EQUAL(kErrRange, parseBody("C,1001,0,0,0").err);
   TEST_ASSERT_EQUAL(kErrRange, parseBody("C,0,-1,0,0").err);
   TEST_ASSERT_EQUAL(kErrRange, parseBody("C,0,0,1001,0").err);
-  TEST_ASSERT_EQUAL(kErrRange, parseBody("C,0,0,0,1").err);             // reserved flags
+  TEST_ASSERT_EQUAL(kErrRange, parseBody("C,0,0,0,2").err);             // reserved flags
   TEST_ASSERT_EQUAL(kErrRange, parseBody("K,0,50,2000,250,1000,1500,2000,0,1000,1500,2000,0,0,30").err);  // id 0
   TEST_ASSERT_EQUAL(kErrRange, parseBody("K,1,50,2000,250,1500,1500,2000,0,1000,1500,2000,0,0,30").err);  // min = center
   TEST_ASSERT_EQUAL(kErrRange, parseBody("K,1,50,2000,250,1000,1500,2000,0,1000,1500,2000,0,0,101").err);
@@ -165,6 +165,30 @@ static void test_arming_latch_watchdog() {
   TEST_ASSERT_TRUE(core.applyConfig(c2, t += 10));
 }
 
+static void test_full_range_flag() {
+  TEST_ASSERT_FALSE(parseBody("C,0,1000,0,0").command.full_range);
+  const Command full = parseBody("C,0,1000,0,1").command;
+  TEST_ASSERT_TRUE(full.full_range);
+
+  Core core;
+  core.applyConfig(defaultConfig(), 0);
+  core.onCommand(full, 2000);  // the flag does not bypass the throttle latch
+  core.onCommand(full, 2010);
+  TEST_ASSERT_EQUAL(State::Locked, core.state());
+  TEST_ASSERT_EQUAL_UINT16(1500, core.escUs());
+  core.onCommand({0, 0, 0, false}, 2020);
+  core.onCommand(full, 2030);
+  TEST_ASSERT_EQUAL_UINT16(2000, core.escUs());
+  core.onCommand({0, 1000, 0, false}, 2040);  // the limit is back with the next normal command
+  TEST_ASSERT_EQUAL_UINT16(1650, core.escUs());
+  core.onCommand({0, 1000, 500, true}, 2050);  // brake still wins
+  TEST_ASSERT_EQUAL_UINT16(1250, core.escUs());
+  core.onCommand(full, 2060);
+  core.update(2060 + 250);  // nor the watchdog
+  TEST_ASSERT_EQUAL(State::Failsafe, core.state());
+  TEST_ASSERT_EQUAL_UINT16(1500, core.escUs());
+}
+
 static void test_stale_command_never_revives() {
   Core core;
   core.applyConfig(defaultConfig(), 0);
@@ -183,6 +207,7 @@ int main() {
   RUN_TEST(test_mapping);
   RUN_TEST(test_no_output_before_config);
   RUN_TEST(test_arming_latch_watchdog);
+  RUN_TEST(test_full_range_flag);
   RUN_TEST(test_stale_command_never_revives);
   return UNITY_END();
 }

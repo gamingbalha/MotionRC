@@ -18,7 +18,8 @@ object UdpProtocol {
 
     class Header(val type: Int, val seq: Int, val timestampUs: Long)
 
-    data class Control(val steer: Int, val throttle: Int, val brake: Int)
+    /** fullRange skips max_throttle_pct. Only the app's ESC pulse slider sets it, never a network packet. */
+    data class Control(val steer: Int, val throttle: Int, val brake: Int, val fullRange: Boolean = false)
 
     class Config(val id: Long, val json: String)
 

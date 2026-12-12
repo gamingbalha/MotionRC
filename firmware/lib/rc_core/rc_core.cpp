@@ -38,6 +38,7 @@ bool sameConfig(const Config& a, const Config& b) {
 
 int32_t escInput(const Command& c, const Config& cfg) {
   if (c.brake > 0) return -static_cast<int32_t>(c.brake);  // brake wins
+  if (c.full_range) return c.throttle;
   return static_cast<int32_t>(c.throttle) * cfg.max_thr_pct / 100;
 }
 
@@ -120,8 +121,8 @@ Parsed parseLine(const char* line) {
 
     case 'C':
       if (count != 4) break;
-      if (!inRange(v[0], -1000, 1000) || !inRange(v[1], 0, 1000) || !inRange(v[2], 0, 1000) || v[3] != 0) return p;
-      p.command = {static_cast<int16_t>(v[0]), static_cast<uint16_t>(v[1]), static_cast<uint16_t>(v[2])};
+      if (!inRange(v[0], -1000, 1000) || !inRange(v[1], 0, 1000) || !inRange(v[2], 0, 1000) || !inRange(v[3], 0, 1)) return p;
+      p.command = {static_cast<int16_t>(v[0]), static_cast<uint16_t>(v[1]), static_cast<uint16_t>(v[2]), v[3] == 1};
       p.type = Msg::Command;
       break;
 

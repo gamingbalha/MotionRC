@@ -40,7 +40,7 @@ class ZoneBar(context: Context, attrs: AttributeSet?) : View(context, attrs) {
         fill.color = if (forwardAbove) FORWARD else BRAKE
         canvas.drawRect(xc, barTop, x(hi), h, fill)
         fill.color = 0xFFFFFFFF.toInt()
-        canvas.drawRect(xc - 3, 0f, xc + 3, h, fill)
+        canvas.drawRect(xc - 3, barTop, xc + 3, h, fill)
 
         // Numbers above the bar, zone names inside it (only where they fit).
         val y = barTop - 6

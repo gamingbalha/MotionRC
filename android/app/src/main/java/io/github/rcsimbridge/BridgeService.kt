@@ -70,9 +70,7 @@ class BridgeService : Service(), UsbLink.Listener {
     @Volatile var paused = false
         private set
     @Volatile private var pauseStartNs = 0L
-    @Volatile var steer = 0
-    @Volatile var throttle = 0
-    @Volatile var brake = 0
+    @Volatile var manual = NetControl.NEUTRAL // one object, so the timer never sees half of a change
 
     // ESP32 side (written by the USB read thread)
     @Volatile var usbText = "not connected"
@@ -162,9 +160,7 @@ class BridgeService : Service(), UsbLink.Listener {
 
     fun setManual(on: Boolean) {
         if (!on) {
-            steer = 0
-            throttle = 0
-            brake = 0
+            manual = NetControl.NEUTRAL
             net.latch() // network control resumes only after throttle 0
         }
         manualEnabled = on
@@ -337,7 +333,7 @@ class BridgeService : Service(), UsbLink.Listener {
     private fun sendUsb(c: UdpProtocol.Control, nowNs: Long) {
         if (!usbReady()) return
         lastUsbCmdNs = nowNs
-        if (link.send(LineProtocol.command(c.steer, c.throttle, c.brake))) cmdSent++
+        if (link.send(LineProtocol.command(c.steer, c.throttle, c.brake, c.fullRange))) cmdSent++
     }
 
     /** Timer thread, at control_rate_hz. */
@@ -345,7 +341,7 @@ class BridgeService : Service(), UsbLink.Listener {
         val nowNs = SystemClock.elapsedRealtimeNanos()
         val nowMs = nowNs / 1_000_000
         // Evaluated every tick, USB or not, so the timeout latch and the reported state are always current.
-        val cmd = if (manualEnabled) UdpProtocol.Control(steer, throttle, brake) else net.command(nowMs)
+        val cmd = if (manualEnabled) manual else net.command(nowMs)
 
         if (nowNs - lastGapNs >= 1_000_000_000L) {
             lastGapNs = nowNs

@@ -31,7 +31,7 @@ Many ESCs do not use exactly 1500 µs as neutral, and some run forward below neu
 3. Find the pulse where the motor stops. That is your ESC's neutral: put it in `throttle.center_us`. If the motor runs forward on the orange side, also set `throttle.reverse: true`.
 4. Push the profile with `rig run` and check again: the motor must stop at the white line.
 
-The slider uses the same limits as the throttle and brake sliders, so it only reaches as far forward as `max_throttle_pct` allows. If neutral lies beyond that end, set `throttle.reverse: true` first: the uncapped brake side then covers that end.
+**This slider has no throttle limit.** It covers the whole `min_us` to `max_us` range, so its ends are full power. The label says when you are above `max_throttle_pct`. The throttle slider and the rig's pedal stay limited. Pulses on the forward side need firmware 0.2.0 or newer: with older firmware the app shows `FAILSAFE` there and the motor stays at neutral.
 
 ## Input mapping (`input.steering`, `input.throttle`, `input.brake`)
 
