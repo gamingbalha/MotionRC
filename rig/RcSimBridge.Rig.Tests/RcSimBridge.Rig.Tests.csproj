@@ -17,6 +17,7 @@
     <ProjectReference Include="..\RcSimBridge.Rig\RcSimBridge.Rig.csproj" />
     <!-- The real profile, so the tests catch a profile the program cannot load. -->
     <None Include="..\..\profiles\default.json" Link="default.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\profiles\truck.json" Link="truck.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

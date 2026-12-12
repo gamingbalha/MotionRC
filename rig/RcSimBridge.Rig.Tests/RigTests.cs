@@ -234,6 +234,13 @@ public class VideoTests
     }
 
     [Fact]
+    public void TruckProfileLoads()
+    {
+        var (_, json) = ProfileLoader.Load(Path.Combine(AppContext.BaseDirectory, "truck.json"));
+        Assert.InRange(json.Length, 1, 1180); // fits in one CONFIG packet
+    }
+
+    [Fact]
     public void VideoSectionIsOptionalAndChecked()
     {
         var text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "default.json"));

@@ -26,6 +26,14 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 | `video.bitrate_kbps` | 8000 | Data rate, 200 to 50000. Lower it if frames get lost or the control link shows larger gaps. |
 | `video.rotate_deg` | 0 | Turns the picture on the PC: 0, 90, 180 or 270. |
 
+## ESCs that only have forward / reverse
+
+`truck.json` is an example: neutral at 1725 µs, full forward 2200, full reverse 1250. With such an ESC:
+
+- **The brake pedal drives backwards.** There is no brake, and after a failsafe the car rolls out.
+- **`max_throttle_pct` limits only forward.** The brake pedal always goes down to `throttle.min_us`. Raise `min_us` toward neutral to limit reverse.
+- **Always start the rig with the right profile.** With another car's profile the resting pulse is not this ESC's neutral, and the motor can run with no pedal pressed.
+
 ## Finding your ESC's neutral
 
 Many ESCs do not use exactly 1500 µs as neutral, and some run forward below neutral. Symptom: the motor turns as soon as the ESC is on, or the throttle slider slows the car down.
