@@ -18,6 +18,7 @@ import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import java.net.Inet4Address
 import java.util.Locale
 
@@ -37,8 +38,10 @@ class MainActivity : Activity() {
     private lateinit var tvState: TextView
     private lateinit var tvStats: TextView
     private lateinit var tvWatchdog: TextView
+    private lateinit var tvVideo: TextView
     private lateinit var btnConnect: Button
     private lateinit var swManual: CompoundButton
+    private lateinit var swVideo: CompoundButton
     private lateinit var swPause: CompoundButton
     private lateinit var sbSteer: SeekBar
     private lateinit var sbThrottle: SeekBar
@@ -57,6 +60,7 @@ class MainActivity : Activity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             bridge = (binder as BridgeService.LocalBinder).service
+            swVideo.isChecked = bridge?.video?.enabled == true // still on if only the activity was closed
         }
 
         override fun onServiceDisconnected(name: ComponentName) {
@@ -74,8 +78,10 @@ class MainActivity : Activity() {
         tvState = findViewById(R.id.state)
         tvStats = findViewById(R.id.stats)
         tvWatchdog = findViewById(R.id.watchdog)
+        tvVideo = findViewById(R.id.video)
         btnConnect = findViewById(R.id.connect)
         swManual = findViewById(R.id.manual)
+        swVideo = findViewById(R.id.videoSwitch)
         swPause = findViewById(R.id.pause)
         sbSteer = findViewById(R.id.steer)
         sbThrottle = findViewById(R.id.throttle)
@@ -103,6 +109,7 @@ class MainActivity : Activity() {
             finish()
         }
         swManual.setOnCheckedChangeListener { _, on -> setManual(on) }
+        swVideo.setOnCheckedChangeListener { _, on -> setVideo(on) }
         swPause.setOnCheckedChangeListener { _, on -> bridge?.setPaused(on) }
         findViewById<Button>(R.id.neutral).setOnClickListener { resetSliders() }
         sbSteer.setOnSeekBarChangeListener(slider { v -> drive(cmd.copy(steer = v - 1000)) })
@@ -126,6 +133,26 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) startBridge(connect = true)
+    }
+
+    private fun setVideo(on: Boolean) {
+        val b = bridge ?: return
+        if (on && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            swVideo.isChecked = false // the answer turns it on
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA)
+        } else if (on != b.video.enabled) {
+            b.setVideo(on)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode != REQUEST_CAMERA) return
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            swVideo.isChecked = true
+        } else {
+            Toast.makeText(this, "Video needs the camera permission (Android settings, Apps)", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onStart() {
@@ -255,6 +282,8 @@ class MainActivity : Activity() {
             "Phone bad lines: ${b.badLines}\n" +
             "USB RTT last/min/avg/max: $rttText"
 
+        tvVideo.text = "Video: ${b.video.describe()}"
+
         val trip = b.watchdogTripMs
         tvWatchdog.text = when {
             !b.paused -> ""
@@ -288,5 +317,9 @@ class MainActivity : Activity() {
         "5", "6", "7" -> "watchdog"
         "9" -> "BROWNOUT (power supply too weak)"
         else -> "code $code"
+    }
+
+    private companion object {
+        const val REQUEST_CAMERA = 2
     }
 }

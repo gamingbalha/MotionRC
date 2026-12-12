@@ -18,6 +18,7 @@
 
         <TextView
             android:id="@+id/network"
+            android:minLines="7"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -67,6 +68,19 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:fontFamily="monospace" />
+
+        <Switch
+            android:id="@+id/videoSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Video to the PC (camera)" />
+
+        <TextView
+            android:id="@+id/video"
+            android:minLines="2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
         <Switch
             android:id="@+id/pause"

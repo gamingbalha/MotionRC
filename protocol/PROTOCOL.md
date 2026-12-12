@@ -169,6 +169,9 @@ Receivers drop packets with a wrong magic, another version, or a payload shorter
 | 4 | PONG | phone to PC | reply to each PING |
 | 5 | STATUS | phone to PC | 10 per second |
 | 6 | IMU | phone to PC | reserved for Phase 4 |
+| 7 | VIDEO_REQUEST | PC to phone, port 47101 | 5 per second, plus one at once after a loss |
+| 8 | VIDEO_STATUS | phone to PC, from port 47101 | reply to each VIDEO_REQUEST |
+| 9 | VIDEO | phone to PC, from port 47101 | several per video frame |
 
 **CONTROL** (payload 8 bytes, same meaning as the USB `C` line)
 
@@ -252,4 +255,68 @@ STATUS seq 5, t 2000, state 1, usb 1, esp32 3, config ok 1, config_id 0xDEADBEEF
 rx 100, lost 2, old 1, steer 1500, esc 1650, usb rtt 1234, max gap 25, flags 0
 52 42 01 05 05 00 00 00 D0 07 00 00 00 00 00 00 01 01 03 01 EF BE AD DE 64 00 00 00
 02 00 00 00 01 00 00 00 DC 05 72 06 D2 04 00 00 19 00 00 00
+```
+
+## 3. Video link (phone -> PC)
+
+Video has its own socket on the phone (**UDP port 47101**), its own threads and its own program on the PC (`rig video`). It shares nothing with the control link except the packet header of 2.2, so a video problem cannot hold up a control packet.
+
+### 3.1 Session
+
+- The PC sends VIDEO_REQUEST five times per second for as long as it wants video. The phone answers each with VIDEO_STATUS and sends VIDEO to the address the request came from.
+- No request for 2 seconds: the phone stops the camera and the encoder (heat, battery).
+- The phone streams only if **video is switched on in the app** and the request comes from the **IP address of the current controller** (2.3). It never streams to anyone else. There is no encryption or password yet (planned with the pairing in Phase 6), so use a network you trust.
+
+### 3.2 Packets
+
+**VIDEO_REQUEST** (payload 4 bytes)
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u8 | flags: bit 0 = send a key frame now |
+| 17 | 3 bytes | reserved, 0 |
+
+**VIDEO_STATUS** (payload 24 bytes)
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u64 | timestamp_us of the request (echoed). With the header timestamp this gives the round-trip time and the clock offset, as in PONG. |
+| 24 | u8 | state: 0 switched off in the app, 1 the PC is not the controller, 2 starting, 3 streaming, 4 camera or encoder error |
+| 25 | u8 | thermal: Android thermal status 0 (none) to 6 (shutdown), 255 = unknown |
+| 26 | u16 | width |
+| 28 | u16 | height |
+| 30 | u16 | fps the camera was set to (can be lower than the profile asks for) |
+| 32 | u32 | frames encoded since the stream started |
+| 36 | u32 | encode_us: average time from capture to the encoded frame |
+
+**VIDEO** (payload 20 bytes + data). One encoded frame, split into fragments:
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u32 | frame_id, +1 per frame |
+| 20 | u16 | fragment index, from 0 |
+| 22 | u16 | fragment count of this frame |
+| 24 | u64 | capture_us: when the camera captured the frame, same clock as the header timestamp |
+| 32 | u8 | flags: bit 0 = key frame |
+| 33 | 3 bytes | reserved, 0 |
+| 36 | bytes | H.264 data |
+
+- Every fragment except the last carries exactly **1164 data bytes**, so a packet is at most 1200 bytes.
+- The data is an H.264 byte stream (start codes, "Annex B"). Every key frame starts with SPS and PPS, so a decoder can start at any key frame.
+
+### 3.3 Loss
+
+A frame is dropped if any fragment is missing when a newer frame starts. The following frames refer to the missing one, so the PC shows the last good picture, sets the key frame flag in its requests and continues at the next key frame. Nothing is sent twice and nothing waits in a queue: an old picture is worthless for driving.
+
+### 3.4 Test vectors (hex)
+
+```
+VIDEO_REQUEST seq 2, t 1000, key frame wanted
+52 42 01 07 02 00 00 00 E8 03 00 00 00 00 00 00 01 00 00 00
+
+VIDEO_STATUS seq 3, t 5000000, request t 1000, state 3, thermal 1, 1280x720, 60 fps, 600 frames, encode 9000 us
+52 42 01 08 03 00 00 00 40 4B 4C 00 00 00 00 00 E8 03 00 00 00 00 00 00 03 01 00 05 D0 02 3C 00 58 02 00 00 28 23 00 00
+
+VIDEO seq 9, t 5000000, frame 258, fragment 1 of 2, capture t 4990000, key frame, data AA BB
+52 42 01 09 09 00 00 00 40 4B 4C 00 00 00 00 00 02 01 00 00 01 00 02 00 30 24 4C 00 00 00 00 00 01 00 00 00 AA BB
 ```

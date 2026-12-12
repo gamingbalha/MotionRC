@@ -16,6 +16,12 @@ object UdpProtocol {
     const val PONG = 4
     const val STATUS = 5
 
+    const val VIDEO_PORT = 47101
+    const val VIDEO_REQUEST = 7
+    const val VIDEO_STATUS = 8
+    const val VIDEO = 9
+    const val VIDEO_DATA = 1164 // data bytes in every fragment but the last
+
     class Header(val type: Int, val seq: Int, val timestampUs: Long)
 
     /** fullRange skips max_throttle_pct. Only the app's ESC pulse slider sets it, never a network packet. */
@@ -69,6 +75,9 @@ object UdpProtocol {
         return Config(id, String(b, HEADER + 4, len - HEADER - 4, Charsets.UTF_8))
     }
 
+    /** True if the VIDEO_REQUEST asks for a key frame, null if too short. */
+    fun videoRequest(b: ByteArray, len: Int): Boolean? = if (len < HEADER + 4) null else b[16].toInt() and 1 != 0
+
     private fun packet(type: Int, seq: Int, timestampUs: Long, payload: Int): ByteBuffer =
         ByteBuffer.allocate(HEADER + payload).order(ByteOrder.LITTLE_ENDIAN)
             .put('R'.code.toByte()).put('B'.code.toByte()).put(VERSION.toByte()).put(type.toByte())
@@ -94,4 +103,32 @@ object UdpProtocol {
             .put(((if (s.configRejected) 1 else 0) or (if (s.latched) 2 else 0)).toByte())
             .put(0.toByte())
             .array()
+
+    fun videoStatus(seq: Int, timestampUs: Long, requestUs: Long, state: Int, thermal: Int, c: VideoConfig, frames: Int, encodeUs: Int): ByteArray =
+        packet(VIDEO_STATUS, seq, timestampUs, 24)
+            .putLong(requestUs)
+            .put(state.toByte())
+            .put(thermal.toByte())
+            .putShort(c.width.toShort())
+            .putShort(c.height.toShort())
+            .putShort(c.fps.toShort())
+            .putInt(frames)
+            .putInt(encodeUs)
+            .array()
+
+    fun videoFragments(size: Int): Int = (size + VIDEO_DATA - 1) / VIDEO_DATA
+
+    /** Fragment [index] of the encoded [frame]. */
+    fun video(seq: Int, timestampUs: Long, frameId: Int, index: Int, captureUs: Long, key: Boolean, frame: ByteArray): ByteArray {
+        val offset = index * VIDEO_DATA
+        val n = minOf(VIDEO_DATA, frame.size - offset)
+        return packet(VIDEO, seq, timestampUs, 20 + n)
+            .putInt(frameId)
+            .putShort(index.toShort())
+            .putShort(videoFragments(frame.size).toShort())
+            .putLong(captureUs)
+            .putInt(if (key) 1 else 0)
+            .put(frame, offset, n)
+            .array()
+    }
 }

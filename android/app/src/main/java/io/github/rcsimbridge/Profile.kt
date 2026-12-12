@@ -9,6 +9,7 @@ data class Profile(
     val controlRateHz: Int,
     val netTimeoutMs: Int,
     val firmware: FirmwareConfig,
+    val video: VideoConfig,
 ) {
     companion object {
         fun parse(json: String): Profile {
@@ -32,10 +33,22 @@ data class Profile(
                     escMode = escMode,
                     maxThrottlePct = esc.getInt("max_throttle_pct"),
                 ),
+                video = video(o.optJSONObject("video") ?: JSONObject()),
             )
         }
+
+        /** Optional section: profiles from before Phase 3 do not have it. Same defaults and limits as the rig program. */
+        private fun video(o: JSONObject) = VideoConfig(
+            width = o.optInt("width", 1280).coerceIn(320, 3840),
+            height = o.optInt("height", 720).coerceIn(240, 2160),
+            fps = o.optInt("fps", 60).coerceIn(5, 120),
+            bitrateKbps = o.optInt("bitrate_kbps", 8000).coerceIn(200, 50_000),
+        )
 
         private fun channel(o: JSONObject) =
             ChannelCal(o.getInt("min_us"), o.getInt("center_us"), o.getInt("max_us"), o.getBoolean("reverse"))
     }
 }
+
+/** What the profile asks the camera and encoder for. */
+data class VideoConfig(val width: Int, val height: Int, val fps: Int, val bitrateKbps: Int)

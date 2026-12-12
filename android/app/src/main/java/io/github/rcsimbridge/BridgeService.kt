@@ -20,6 +20,7 @@ import java.io.File
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.InetSocketAddress
 import java.net.SocketAddress
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -101,6 +102,9 @@ class BridgeService : Service(), UsbLink.Listener {
     private var lastGapNs = 0L
     private val rttMs = ArrayDeque<Double>() // guarded by itself
 
+    lateinit var video: VideoStreamer
+        private set
+
     private lateinit var timer: ScheduledExecutorService
     private var tickFuture: ScheduledFuture<*>? = null
     @Volatile private var tickRateHz = 0
@@ -132,6 +136,9 @@ class BridgeService : Service(), UsbLink.Listener {
             udpError = "UDP port ${UdpProtocol.PORT} not available: ${e.message}"
         }
 
+        // Only the PC that controls the car gets video.
+        video = VideoStreamer(this, { profile.video }, { (net.owner as? InetSocketAddress)?.address })
+
         timer = Executors.newSingleThreadScheduledExecutor()
         scheduleTick()
     }
@@ -144,6 +151,7 @@ class BridgeService : Service(), UsbLink.Listener {
 
     override fun onDestroy() {
         timer.shutdownNow()
+        video.close()
         socket?.close()
         try {
             getSystemService(NsdManager::class.java).unregisterService(nsdListener)
@@ -173,6 +181,14 @@ class BridgeService : Service(), UsbLink.Listener {
     }
 
     fun rttSnapshot(): List<Double> = synchronized(rttMs) { rttMs.toList() }
+
+    // ---------------------------------------------------------------- video
+
+    /** Call from the visible activity with the camera permission granted: Android allows the camera type only then. */
+    fun setVideo(on: Boolean) {
+        video.enabled = on
+        goForeground()
+    }
 
     // ---------------------------------------------------------------- profile
 
@@ -432,7 +448,15 @@ class BridgeService : Service(), UsbLink.Listener {
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            val camera = Build.VERSION.SDK_INT >= 30 && ::video.isInitialized && video.enabled
+            try {
+                startForeground(1, n, if (camera) base or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else base)
+            } catch (e: SecurityException) {
+                // Camera not allowed right now. Never let that stop the control link.
+                Log.w(TAG, "no camera service type", e)
+                startForeground(1, n, base)
+            }
         } else {
             startForeground(1, n)
         }
