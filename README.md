@@ -1,5 +1,9 @@
 # RC Sim Bridge
 
+> **Beta, work in progress.** This is a prototype, not a finished product. Parts are untested or missing, and anything can still change. See [what works and what does not](#status).
+
+> **Written entirely by AI.** All code and documentation in this repository was written by an AI (Claude, by Anthropic). The idea, the decisions and the hardware tests are by Ben Kasdaoui. It can contain mistakes: keep that in mind before you let it control a real vehicle.
+
 Drive a real RC car from a motion sim rig. An Android phone on the car is the "brain", a Windows PC at the rig runs the control program, and a motion platform moves like the car via SimHub.
 
 > **Safety first.** An RC car at full throttle can hurt people and break things. Test with the **wheels off the ground** until every failsafe test in `docs/` passes. The default profile limits throttle to 30 %.
@@ -22,12 +26,35 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 
 ## Status
 
+State on 2026-12-13. "Works" means tested on one setup: classic ESP32 DevKit, Samsung S24 Ultra (Android 16), Logitech G29, Windows 11.
+
+**Works**
+
+- Driving a real RC car with wheel and pedals over the local Wi-Fi
+- Both failsafes: the ESP32 watchdog and the phone's network watchdog set neutral when a link dies
+- Live video from the phone to the PC: 720p at 60 fps, 83 ms median delay from light to screen
+- Motion data to SimHub: all directions are correct on SimHub's **virtual** platform with generated test movements
+
+**Built, but not fully tested**
+
+- Arming with both pedals (new): passes the unit tests, not yet tried with real pedals and a car
+- Motion from the phone on the car: forward and braking are correct in a recorded drive. Turning, roll, sideways and up / down movement, a lost link and the complete chain from phone to SimHub are still open
+- Driving at the edge of the Wi-Fi range
+- ESP32-S3 boards and powering the ESP32 from the car: supported in the firmware and docs, never tested on hardware
+
+**Does not work yet**
+
+- A **real motion platform** has never been connected. Do not sit on one with this software yet
+- Display modes (16:9, 48:9, VR)
+- Driving over the internet
+- Encryption and pairing: control and video are unprotected, so use only a network you trust
+
 | Phase | Content | State |
 |---|---|---|
 | 1 | ESP32 firmware + USB link, Android app skeleton, watchdog tests | **done, hardware tests passed** |
-| 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | **done, hardware tests passed except the range walk (N12)** |
+| 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | **done, hardware tests passed except the range walk (N12); start and reconnect tests (N5, N6, N9) to repeat with the new arming** |
 | 3 | Low-latency video phone to PC, delay measurement | **done, hardware tests passed** |
-| 4 | IMU to SimHub, filtering, video / motion sync | built, output tested with SimHub's virtual platform, **tests with the phone open** |
+| 4 | IMU to SimHub, filtering, video / motion sync | built, output tested with SimHub's virtual platform, **tests with the phone partly open** |
 | 5 | Display modes (16:9, 48:9, VR) | not started |
 | 6 | Remote networking (Tailscale) | not started |
 
@@ -117,6 +144,7 @@ Commands, input mapping and the live statistics: [`rig/README.md`](rig/README.md
 1. [`docs/test-procedure-phase1.md`](docs/test-procedure-phase1.md) proves the ESP32 watchdog and the app's USB safety behavior, and measures USB latency.
 2. [`docs/test-procedure-phase2.md`](docs/test-procedure-phase2.md) proves the phone's network watchdog and throttle latch, and measures the Wi-Fi link.
 3. [`docs/test-procedure-phase3.md`](docs/test-procedure-phase3.md) checks the video and measures its delay from light to screen.
+4. [`docs/test-procedure-phase4.md`](docs/test-procedure-phase4.md) checks the motion data and the output to SimHub.
 
 ## Configuration
 
