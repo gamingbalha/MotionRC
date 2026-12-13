@@ -76,6 +76,8 @@ Write down the median, the 95 % value, frame rate, resolution, and the monitor's
 2. Turn video on and run for five minutes. Note the same numbers.
 3. Close the app completely, open it, start `rig run`, then turn video on. Watch "max gap" **in the first seconds**. Repeat three times.
 
+**Use only the numbers from the `rig run` terminal.** The video window shows other things: its "RTT" is the single latest value of the video connection (the terminal shows min, avg and max of the last 50 pings, about 10 seconds), and its "max" is the largest camera delay, not a control gap.
+
 Expected: max gap stays far below 300 ms (the phone's network timeout). If it does not, lower `bitrate_kbps` first.
 
 Why step 3: in the emulator the very first camera start after a boot froze the whole emulator for about 0.3 s (details below). If a phone does the same, its failsafe stops the car, which is safe but annoying. **Until this is tested, start the video before you drive.**
@@ -95,13 +97,13 @@ Run video for 20 minutes with the phone mounted as on the car. Note the battery 
 
 | Test | Date | Wi-Fi band / monitor Hz | Phone / Android | Result | Notes (size, fps, delay, gaps) |
 |---|---|---|---|---|---|
-| V1 | 2026-12-12 | PC only | none | pass | Android 24/24, rig 21/21, run during development |
-| V2 | 2026-12-12 | 5Ghz | S24U/16 | pass | 1280x720 60fps 8mbits 0  abt. 100ms |
-| V3 | | | | open | |
-| V4 | | | | open | |
-| V5 | | | | open | |
-| V6 | | | | open | |
-| V7 | | | | open | |
+| V1 | 2026-12-12 | PC only | none | pass | Android 24/24, rig 20/20, run during development |
+| V2 | 2026-12-12 | 5Ghz 180Hz | S24U/16 | pass | 1280x720 60fps 8mbits 0  abt. 100ms |
+| V3 | 2026-12-12 | 5Ghz 180Hz | S24U/16 | pass | Everything works |
+| V4 | 2026-12-13 | 5Ghz 180Hz | S24U/16 | pass | median 83 ms min 65 max 165 50 samples, 0 missed |
+| V5 | 2026-12-13 | 5Ghz 180Hz | S24U/16 | pass | Without video: max gap 53 ms, RTT min 4,2 avg 20,5 max 70,8 ms. With video, terminal: max gap 43 ms, RTT min 4,2 avg 6,7 max 10 ms. With video, video window: "max gap" 120 ms, RTT max 119 ms (120 is the largest camera delay, not a control gap) |
+| V6 | 2026-12-13 | 5Ghz 180Hz | S24U/16 | pass | 1 & 2 behave like expected |
+| V7 | 2026-12-13 | 5Ghz 180Hz | S24U/16 | pass | Battery: 73, 65 FPS 60 no heat warning |
 
 ## Emulator check (done during development, no hardware)
 
