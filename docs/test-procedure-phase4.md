@@ -12,7 +12,7 @@ M1 to M7 need only the phone and the PC, no car and no ESP32. **M6 and M7 use Si
 
 ## M1: logic unit tests (PC, no hardware)
 
-`dotnet test rig` (37 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
+`dotnet test rig` (38 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
 
 ## M2: level calibration
 
@@ -76,7 +76,7 @@ Tilt the phone and hold it. Close the app, or switch the phone's Wi-Fi off. Expe
 |---|---|---|---|---|
 | M1 | 2026-12-13 | none | pass | rig 36/36, Android 27/27, run during development |
 | M2 | 2026-12-13 | S24U/16 | pass | Everything working as Expected |
-| M3 | 2026-12-13 | S24U/16, truck | repeat | Surge and sway stayed negative after speeding up: recorded +0.73, then -0.2 m/s² for 2 s with a false pitch of 1°. Fixed, please repeat |
+| M3 | 2026-12-13 | S24U/16, truck | repeat | Surge and sway stayed negative after speeding up: recorded +0.73, then -0.2 m/s² for 2 s with a false pitch of 1°. Fixed. Second recording, forward: +1.08, steady about -0.03, stopping -1.19: correct. Left turn by hand: yaw positive, but then 2.7° false pitch at rest. Fixed too, **turn, roll, sway and heave to repeat** |
 | M4 | | | open | |
 | M5 | | | open | |
 | M6 | 2026-12-13 | none | yes | SimHub 9.13.5, 2 axis seat mover, SMC3 off, only the virtual output: all axes correct. Sway was mirrored first, fixed |

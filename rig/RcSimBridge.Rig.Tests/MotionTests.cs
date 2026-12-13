@@ -39,6 +39,7 @@ public class MotionTests
             var gyro = Vector3.Transform(gyroCar, Quaternion.Conjugate(mount));
             if (axis.Length() > 1e-6f) gyro += Vector3.Normalize(axis) * (2 * MathF.Atan2(axis.Length(), turn.W) / 0.01f);
             before = phone;
+            if (accel != default) gyro.X += TimeUs / 20_000 % 2 == 0 ? 0.05f : -0.05f; // a driving car shakes
             // Like a real phone: its orientation slowly takes a forward acceleration for nose up.
             falseTilt += (MathF.Atan2(accel.X, G) - falseTilt) * 0.01f / 3;
             var fused = Quaternion.CreateFromAxisAngle(-Vector3.UnitY, falseTilt) * phone;
@@ -116,6 +117,16 @@ public class MotionTests
             var m = car.Step(default, Quaternion.Identity);
             if (i > 50) Assert.InRange(m.Surge, -0.2, 0.05);
         }
+    }
+
+    /// <summary>Found on the real truck: 2.7 degrees of false pitch after a fast turn by hand, it took many seconds to go.</summary>
+    [Fact]
+    public void FalseTiltGoesAwayQuicklyAtRest()
+    {
+        var car = new Car(new MotionMap(), Landscape());
+        car.Run(200);
+        Assert.InRange(car.Run(20, gyroCar: new Vector3(0, -0.23f, 0)).Pitch, 1, 2.7); // the gyroscope sees a turn that never happened
+        Near(default, car.Run(350), 0.05);
     }
 
     [Fact]

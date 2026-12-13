@@ -31,6 +31,11 @@ internal sealed class MotionProcessor(MotionMap map)
     // shortcut: fixed value, make it a setting if a phone's gyroscope drifts visibly.
     private const double GravitySeconds = 20;
 
+    // At rest gravity is all the accelerometer sees, so it may correct quickly there. Measured on the truck, in m/s²:
+    // at rest the smoothed acceleration moves less than 0.05, while driving at least 0.3.
+    private const double GravitySecondsAtRest = 0.5;
+    private const double RestUs = 500_000;
+
     private readonly Lock gate = new();
     private readonly List<Protocol.ImuData> still = [];
     private readonly List<(long TimeUs, CarMotion Value)> history = [];
@@ -38,7 +43,8 @@ internal sealed class MotionProcessor(MotionMap map)
     // Calibration, all in phone axes
     private bool level;
     private Vector3 forward, left, up, gyroBias;
-    private Vector3 upNow;
+    private Vector3 upNow, accelFast, accelSlow;
+    private long movedUs; // last time the car was not at rest
     private float gravity;
 
     // Two equal first-order filters in a row: 12 dB per octave and, unlike sharper filters, no overshoot past the limits.
@@ -156,7 +162,12 @@ internal sealed class MotionProcessor(MotionMap map)
         var rate = s.Gyro.Length();
         // The phone turns one way, so "up" turns the other way as seen from the phone.
         if (rate > 0) upNow = Vector3.Transform(upNow, Quaternion.CreateFromAxisAngle(s.Gyro / rate, -rate * dt));
-        if (Math.Abs(length - gravity) < 2) upNow += (s.Accel / length - upNow) * (float)(dt / GravitySeconds); // not during a hit
+
+        accelFast += (s.Accel - accelFast) * Math.Min(1, dt / 0.05f);
+        accelSlow += (accelFast - accelSlow) * Math.Min(1, dt / 0.5f);
+        if (rate > 0.03f || (accelFast - accelSlow).Length() > 0.05f) movedUs = (long)s.SampleUs;
+        var seconds = (long)s.SampleUs - movedUs > RestUs ? GravitySecondsAtRest : GravitySeconds;
+        if (Math.Abs(length - gravity) < 2) upNow += (s.Accel / length - upNow) * (float)(dt / seconds); // not during a hit
         upNow = Vector3.Normalize(upNow);
     }
 
@@ -181,6 +192,7 @@ internal sealed class MotionProcessor(MotionMap map)
         gyroBias = turn / still.Count;
         still.Clear();
         up = upNow = Vector3.Normalize(mean);
+        accelFast = accelSlow = mean;
         var side = map.ForwardVector;
         var flat = side - up * Vector3.Dot(side, up);
         if (flat.Length() < 0.5f)
