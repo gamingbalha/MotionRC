@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Numerics;
 
 namespace RcSimBridge.Rig;
 
@@ -16,6 +17,7 @@ internal static class Protocol
     public const byte Ping = 3;
     public const byte Pong = 4;
     public const byte Status = 5;
+    public const byte Imu = 6;
 
     public const int VideoPort = 47101;
     public const byte VideoRequest = 7;
@@ -27,6 +29,9 @@ internal static class Protocol
     public readonly record struct Header(byte Type, uint Seq, ulong TimestampUs);
 
     public readonly record struct PongData(uint PingSeq, ulong PingTimestampUs);
+
+    /// <summary>Raw phone sensor values in the phone's axes: m/s² with gravity, rad/s, rotation from phone to world.</summary>
+    public readonly record struct ImuData(ulong SampleUs, Vector3 Accel, Vector3 Gyro, Quaternion Orientation, bool HasGyro, bool HasOrientation);
 
     public readonly record struct VideoHeader(uint FrameId, ushort Index, ushort Count, ulong CaptureUs, bool Key);
 
@@ -90,6 +95,18 @@ internal static class Protocol
         p = default;
         if (b.Length < HeaderSize + 12) return false;
         p = new PongData(BinaryPrimitives.ReadUInt32LittleEndian(b[16..]), BinaryPrimitives.ReadUInt64LittleEndian(b[20..]));
+        return true;
+    }
+
+    public static bool TryImu(ReadOnlySpan<byte> b, out ImuData d)
+    {
+        d = default;
+        if (b.Length < HeaderSize + 52) return false;
+        var v = new float[10];
+        for (var i = 0; i < v.Length; i++) v[i] = BinaryPrimitives.ReadSingleLittleEndian(b[(24 + 4 * i)..]);
+        d = new ImuData(BinaryPrimitives.ReadUInt64LittleEndian(b[16..]),
+            new Vector3(v[0], v[1], v[2]), new Vector3(v[3], v[4], v[5]), new Quaternion(v[6], v[7], v[8], v[9]),
+            (b[64] & 1) != 0, (b[64] & 2) != 0);
         return true;
     }
 

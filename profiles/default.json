@@ -32,6 +32,16 @@
     "bitrate_kbps": 8000,
     "rotate_deg": 0
   },
+  "motion": {
+    "forward": "-z",
+    "filter_hz": 5,
+    "delay_ms": 80,
+    "accel_gain": 1.0,
+    "max_accel": 10,
+    "angle_gain": 1.0,
+    "max_angle_deg": 20,
+    "max_yaw_rate_dps": 180
+  },
   "input": {
     "steering": { "device": "", "axis": 0, "invert": false, "deadzone": 0.02, "curve": 1.0 },
     "throttle": { "device": "", "axis": 1, "invert": false, "deadzone": 0.05, "curve": 1.0 },

@@ -104,6 +104,8 @@ class BridgeService : Service(), UsbLink.Listener {
 
     lateinit var video: VideoStreamer
         private set
+    lateinit var imu: ImuSender
+        private set
 
     private lateinit var timer: ScheduledExecutorService
     private var tickFuture: ScheduledFuture<*>? = null
@@ -139,6 +141,11 @@ class BridgeService : Service(), UsbLink.Listener {
         // Only the PC that controls the car gets video.
         video = VideoStreamer(this, { profile.video }, { (net.owner as? InetSocketAddress)?.address })
 
+        // Motion goes to the controlling PC, and only while it is really there.
+        imu = ImuSender(this, { net.state(SystemClock.elapsedRealtime()) == NetControl.State.DRIVING }) { packet ->
+            (net.owner as? SocketAddress)?.let { send(it, packet) }
+        }
+
         timer = Executors.newSingleThreadScheduledExecutor()
         scheduleTick()
     }
@@ -152,6 +159,7 @@ class BridgeService : Service(), UsbLink.Listener {
     override fun onDestroy() {
         timer.shutdownNow()
         video.close()
+        imu.close()
         socket?.close()
         try {
             getSystemService(NsdManager::class.java).unregisterService(nsdListener)

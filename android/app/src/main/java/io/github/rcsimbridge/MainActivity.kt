@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private var lastCmdSent = 0
     private var lastStatusCount = 0
     private var lastControlRx = 0
+    private var lastImuSent = 0
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -227,10 +228,12 @@ class MainActivity : Activity() {
         val cmdRate = (b.cmdSent - lastCmdSent) / dt
         val statusRate = (b.statusCount - lastStatusCount) / dt
         val controlRate = (b.net.rx - lastControlRx) / dt
+        val imuRate = (b.imu.sent - lastImuSent) / dt
         lastRenderNs = now
         lastCmdSent = b.cmdSent
         lastStatusCount = b.statusCount
         lastControlRx = b.net.rx
+        lastImuSent = b.imu.sent
 
         val p = b.profile
         if (p.firmware != escFw) setupEscSlider(p.firmware)
@@ -245,6 +248,7 @@ class MainActivity : Activity() {
             "\nNetwork: $state" + (if (net.latched) " | THROTTLE LATCHED (release pedal)" else "") +
             "\nControl ${fmt(controlRate)} /s | max gap ${b.lastMaxGapMs} ms | lost ${net.lost} | late ${net.old}" +
             " | ignored ${net.ignored} | bad ${b.badPackets}" +
+            "\nMotion sensors: ${b.imu.problem ?: "${fmt(imuRate)} /s sent"}" +
             (if (b.configRejected) "\nLast config from the PC was REJECTED (see logcat)" else "")
 
         tvUsb.text = "USB: ${b.usbText}"

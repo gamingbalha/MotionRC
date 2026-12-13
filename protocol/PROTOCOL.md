@@ -168,7 +168,7 @@ Receivers drop packets with a wrong magic, another version, or a payload shorter
 | 3 | PING | PC to phone | 5 per second |
 | 4 | PONG | phone to PC | reply to each PING |
 | 5 | STATUS | phone to PC | 10 per second |
-| 6 | IMU | phone to PC | reserved for Phase 4 |
+| 6 | IMU | phone to PC | 100 per second while the phone is in state 1 (driving) |
 | 7 | VIDEO_REQUEST | PC to phone, port 47101 | 5 per second, plus one at once after a loss |
 | 8 | VIDEO_STATUS | phone to PC, from port 47101 | reply to each VIDEO_REQUEST |
 | 9 | VIDEO | phone to PC, from port 47101 | several per video frame |
@@ -221,6 +221,19 @@ Round-trip time = PC clock now - echoed timestamp. The PONG header carries the p
 | 46 | u8 | flags: bit 0 = the last CONFIG was rejected, bit 1 = throttle latched |
 | 47 | u8 | reserved |
 
+**IMU** (payload 52 bytes), sent to the session owner only
+
+| Offset | Type | Field |
+|---|---|---|
+| 16 | u64 | sample_us: when the sensor measured, same clock as the header timestamp |
+| 24 | 3 x f32 | acceleration x, y, z in m/s², **with gravity** (at rest: +9.81 along the axis that points up) |
+| 36 | 3 x f32 | rotation rate x, y, z in rad/s, right-handed |
+| 48 | 4 x f32 | orientation as a quaternion x, y, z, w, rotates phone axes into a world with z up. Its compass direction is arbitrary (Android `TYPE_GAME_ROTATION_VECTOR`). |
+| 64 | u8 | flags: bit 0 = rotation rate valid, bit 1 = orientation valid |
+| 65 | 3 bytes | reserved, 0 |
+
+Axes are the phone's own (Android sensor axes: x right, y to the top edge, z out of the screen, phone upright). The phone reads its sensors at 200 Hz and **averages** them down to 100 Hz: skipping every second value would turn motor vibration into a false slow movement. Gravity, car axes, filter, limits and delay are the PC's job.
+
 ### 2.3 Session and safety rules (phone)
 
 - **Owner:** the address that sent the last accepted CONFIG. CONTROL from any other address is ignored. A CONFIG from a new address takes over. CONTROL before any CONFIG is ignored.
@@ -255,6 +268,10 @@ STATUS seq 5, t 2000, state 1, usb 1, esp32 3, config ok 1, config_id 0xDEADBEEF
 rx 100, lost 2, old 1, steer 1500, esc 1650, usb rtt 1234, max gap 25, flags 0
 52 42 01 05 05 00 00 00 D0 07 00 00 00 00 00 00 01 01 03 01 EF BE AD DE 64 00 00 00
 02 00 00 00 01 00 00 00 DC 05 72 06 D2 04 00 00 19 00 00 00
+
+IMU seq 4, t 5000000, sample t 4990000, accel 1 -2 9.5, gyro 0.5 -0.25 0, orientation 0 0 0 1, both valid
+52 42 01 06 04 00 00 00 40 4B 4C 00 00 00 00 00 30 24 4C 00 00 00 00 00 00 00 80 3F 00 00 00 C0 00 00 18 41
+00 00 00 3F 00 00 80 BE 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 80 3F 03 00 00 00
 ```
 
 ## 3. Video link (phone -> PC)

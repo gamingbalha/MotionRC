@@ -81,6 +81,23 @@ dotnet run --project rig/RcSimBridge.Rig -- video --check 300
 | RTT | packet time to the phone and back |
 | PHONE HEAT LEVEL | only shown when Android reports that the phone is getting hot (1 to 6) |
 
+## Motion
+
+`run` turns the phone's motion sensors into the car's movement and shows it on the "Motion" line. **The output to SimHub is not built yet.**
+
+| Value | Positive means | Unit |
+|---|---|---|
+| surge, sway, heave | the car speeds up forward, to the left, upward (gravity removed) | m/s² |
+| pitch, roll | nose up, right side down, against the resting position | degrees |
+| yaw | turning left | degrees per second |
+
+Order of the steps: level calibration at rest, remove gravity, turn into the car's axes, scale and limit, low-pass filter, delay. Settings: `motion` section in [`profiles/README.md`](../profiles/README.md).
+
+- **After the start the car must stand still for a second**, on level ground. Until then motion is off. Press **L** to do it again.
+- **No sensor data for 0.2 s: the motion fades to zero within half a second.** It never holds the last value and never jumps.
+- "sensor to PC" is the time from the phone's sensor to this program. "output ... after the movement" is the full delay including the filter, it should equal `delay_ms`.
+- A long, steady acceleration slowly turns into pitch: the phone's sensor fusion cannot tell the two apart for long. This is a limit of every phone sensor.
+
 ## Safety behavior
 
 - A mapped device or axis missing (unplugged, wrong name or number): the program sends **neutral**, never a guessed value.
@@ -95,4 +112,4 @@ dotnet run --project rig/RcSimBridge.Rig -- video --check 300
 dotnet test rig
 ```
 
-Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch, loading `profiles/default.json`, putting video frames together, and the delay measurement.
+Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch, loading `profiles/default.json`, putting video frames together, the delay measurement, and the motion processing with a simulated phone on a car.

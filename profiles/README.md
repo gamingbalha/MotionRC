@@ -25,6 +25,27 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 | `video.fps` | 60 | Frames per second, 5 to 120. Falls back to the fastest rate the camera offers. More fps means less delay, but more heat. |
 | `video.bitrate_kbps` | 8000 | Data rate, 200 to 50000. Lower it if frames get lost or the control link shows larger gaps. |
 | `video.rotate_deg` | 0 | Turns the picture on the PC: 0, 90, 180 or 270. |
+| `motion.forward` | `-z` | The side of the phone that points to the front of the car, see below. The whole `motion` section is optional and used by the rig program only. |
+| `motion.filter_hz` | 5 | Low-pass filter, 0.5 to 30. Lower = smoother, but a filter adds delay: about 205 / `filter_hz` ms (5 Hz: 41 ms). |
+| `motion.delay_ms` | 80 | Time from the real movement to the motion output, 0 to 1000. Set it to your "light to screen" median from `rig video --latency`, so that the rig moves together with the picture. The filter's delay is already part of it. Below the filter's delay it cannot go: lower values then just mean "as fast as possible". |
+| `motion.accel_gain` / `max_accel` | 1.0 / 10 | Factor for surge, sway and heave, then the hard limit in m/s². |
+| `motion.angle_gain` / `max_angle_deg` | 1.0 / 20 | Factor for pitch, roll and yaw rate, then the hard limit for pitch and roll in degrees. |
+| `motion.max_yaw_rate_dps` | 180 | Hard limit for the yaw rate in degrees per second. |
+
+## Phone position (`motion.forward`)
+
+Only the direction matters, no angles: the rig program waits until the car has stood still for a second and takes "up" from gravity. A phone that is tilted up or down is fine.
+
+Phone axes (Android): **x** to the right side, **y** to the top edge, **z** out of the screen, all seen with the phone upright in front of you.
+
+| Phone on the car | `forward` |
+|---|---|
+| Back camera looks ahead (the normal case, upright or landscape) | `-z` |
+| Lies flat, top edge to the front | `y` |
+| Lies flat, bottom edge to the front | `-y` |
+| Lies flat, left or right side to the front | `-x` or `x` |
+
+The car must stand **on level ground** for this, otherwise that slope counts as level. Press **L** in the `rig run` window to take it again.
 
 ## ESCs that only have forward / reverse
 

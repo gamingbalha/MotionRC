@@ -116,7 +116,8 @@ internal static class Commands
         if (video) Process.Start(Environment.ProcessPath!, ["video", "--profile", profilePath, "--phone", phone.Address.ToString()]);
         using var joy = new Joysticks();
         using var link = new PhoneLink(phone);
-        Drive(profile, json, joy, link);
+        var motion = new MotionProcessor(profile.Motion ?? new MotionMap());
+        using (var output = new MotionOutput(motion, link)) Drive(profile, json, joy, link, motion, output);
 
         // Stop the car at once instead of waiting for the phone's network timeout.
         for (var i = 0; i < 5; i++)
@@ -197,7 +198,7 @@ internal static class Commands
         return null;
     }
 
-    private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link)
+    private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link, MotionProcessor motion, MotionOutput output)
     {
         var input = profile.Input;
         var configId = (uint)Random.Shared.NextInt64(1, uint.MaxValue); // new per run, never 0
@@ -262,7 +263,11 @@ internal static class Commands
             if (now - lastDraw >= (Console.IsOutputRedirected ? 1_000_000_000 : 250_000_000))
             {
                 lastDraw = now;
-                Screen.Draw(StatusLines(profile, joy, link, problem, s, t, b, latch.Latched, sendRate, confirmed));
+                while (!Console.IsInputRedirected && Console.KeyAvailable)
+                    if (Console.ReadKey(true).Key == ConsoleKey.L) motion.Level();
+                var lines = StatusLines(profile, joy, link, problem, s, t, b, latch.Latched, sendRate, confirmed);
+                lines.AddRange(MotionLines(link, motion, output.Latest));
+                Screen.Draw(lines);
             }
 
             next += periodNs;
@@ -270,6 +275,19 @@ internal static class Commands
             if (wait > 0) SDL.SDL3.SDL_DelayPrecise((ulong)wait);
             else if (wait < -5 * periodNs) next = Ns(); // fell far behind (PC stalled): restart the clock, no burst
         }
+    }
+
+    private static List<string> MotionLines(PhoneLink link, MotionProcessor motion, CarMotion m)
+    {
+        var imu = link.Imu;
+        return
+        [
+            "",
+            motion.Problem is { } p
+                ? $"Motion:   OFF, {p}"
+                : $"Motion:   surge {m.Surge,6:F2} | sway {m.Sway,6:F2} | heave {m.Heave,6:F2} m/s² | pitch {m.Pitch,6:F1} | roll {m.Roll,6:F1}° | yaw {m.YawRate,6:F0} °/s",
+            $"          sensors {imu.Rate,5:F1} /s, lost {Interlocked.Read(ref link.ImuLost)} | sensor to PC {imu.AgeMs:F1} ms | output {motion.OutputAgeMs:F0} ms after the movement | L = level again",
+        ];
     }
 
     private static List<string> StatusLines(RigProfile p, Joysticks joy, PhoneLink link, string? inputProblem,

@@ -15,6 +15,7 @@ object UdpProtocol {
     const val PING = 3
     const val PONG = 4
     const val STATUS = 5
+    const val IMU = 6
 
     const val VIDEO_PORT = 47101
     const val VIDEO_REQUEST = 7
@@ -103,6 +104,14 @@ object UdpProtocol {
             .put(((if (s.configRejected) 1 else 0) or (if (s.latched) 2 else 0)).toByte())
             .put(0.toByte())
             .array()
+
+    fun imu(seq: Int, timestampUs: Long, s: ImuSample): ByteArray {
+        val b = packet(IMU, seq, timestampUs, 52).putLong(s.sampleUs)
+        for (v in s.accel) b.putFloat(v)
+        for (v in s.gyro) b.putFloat(v)
+        for (v in s.quat) b.putFloat(v)
+        return b.putInt(s.flags).array()
+    }
 
     fun videoStatus(seq: Int, timestampUs: Long, requestUs: Long, state: Int, thermal: Int, c: VideoConfig, frames: Int, encodeUs: Int): ByteArray =
         packet(VIDEO_STATUS, seq, timestampUs, 24)

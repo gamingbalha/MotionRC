@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 
 namespace RcSimBridge.Rig;
@@ -8,10 +9,25 @@ internal sealed record AxisMap(string Device, int Axis, bool Invert, double Dead
 internal sealed record InputMap(AxisMap Steering, AxisMap Throttle, AxisMap Brake, int SettleMs);
 
 /// <summary>The part of a car profile the rig program uses. The phone reads the rest.</summary>
-internal sealed record RigProfile(string Name, int ControlRateHz, InputMap Input, VideoMap? Video = null);
+internal sealed record RigProfile(string Name, int ControlRateHz, InputMap Input, VideoMap? Video = null, MotionMap? Motion = null);
 
 /// <summary>Optional section: profiles from before Phase 3 do not have it.</summary>
 internal sealed record VideoMap(int Width = 1280, int Height = 720, int Fps = 60, int BitrateKbps = 8000, int RotateDeg = 0);
+
+/// <summary>Optional section: profiles from before Phase 4 do not have it.</summary>
+internal sealed record MotionMap(
+    string Forward = "-z", double FilterHz = 5, double DelayMs = 80, double AccelGain = 1, double MaxAccel = 10,
+    double AngleGain = 1, double MaxAngleDeg = 20, double MaxYawRateDps = 180)
+{
+    /// <summary>The phone side that points to the front of the car, in phone axes. Zero if the text is not valid.</summary>
+    public Vector3 ForwardVector => Forward switch
+    {
+        "x" => Vector3.UnitX, "-x" => -Vector3.UnitX,
+        "y" => Vector3.UnitY, "-y" => -Vector3.UnitY,
+        "z" => Vector3.UnitZ, "-z" => -Vector3.UnitZ,
+        _ => Vector3.Zero,
+    };
+}
 
 internal static class ProfileLoader
 {
@@ -54,6 +70,14 @@ internal static class ProfileLoader
         if (v.Fps is < 5 or > 120) throw new InvalidDataException("video.fps must be 5..120");
         if (v.BitrateKbps is < 200 or > 50000) throw new InvalidDataException("video.bitrate_kbps must be 200..50000");
         if (v.RotateDeg is not (0 or 90 or 180 or 270)) throw new InvalidDataException("video.rotate_deg must be 0, 90, 180 or 270");
+        var mo = p.Motion ?? new MotionMap();
+        if (mo.ForwardVector == Vector3.Zero) throw new InvalidDataException("motion.forward must be x, -x, y, -y, z or -z");
+        if (mo.FilterHz is < 0.5 or > 30) throw new InvalidDataException("motion.filter_hz must be 0.5..30");
+        if (mo.DelayMs is < 0 or > 1000) throw new InvalidDataException("motion.delay_ms must be 0..1000");
+        if (mo.AccelGain is < 0 or > 10 || mo.AngleGain is < 0 or > 10) throw new InvalidDataException("motion: gains must be 0..10");
+        if (mo.MaxAccel is < 0 or > 50) throw new InvalidDataException("motion.max_accel must be 0..50");
+        if (mo.MaxAngleDeg is < 0 or > 45) throw new InvalidDataException("motion.max_angle_deg must be 0..45");
+        if (mo.MaxYawRateDps is < 0 or > 720) throw new InvalidDataException("motion.max_yaw_rate_dps must be 0..720");
         // One Wi-Fi frame without IP fragmentation (PROTOCOL.md 2.2).
         if (Protocol.HeaderSize + 4 + json.Length > 1200)
             throw new InvalidDataException($"profile is {json.Length} bytes minified, the limit is {1200 - Protocol.HeaderSize - 4}");
