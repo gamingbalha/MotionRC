@@ -204,7 +204,7 @@ public class MotionTests
         Assert.False(Protocol.TryImu(b.AsSpan(0, 67), out _));
     }
 
-    /// <summary>Offsets and signs as in the code SimHub's definition editor generates (packed struct, 79 bytes).</summary>
+    /// <summary>Offsets as in the code SimHub's definition editor generates (packed struct, 79 bytes), signs as measured in SimHub 9.13.5.</summary>
     [Fact]
     public void SimHubPacket()
     {
@@ -214,8 +214,8 @@ public class MotionTests
             Convert.ToHexString(b, 0, 43));
         Assert.Equal(1.5, BitConverter.ToDouble(b, 43));
         Assert.Equal(0u, BitConverter.ToUInt32(b, 51));
-        // pitch nose down, roll right, yaw rate right, surge forward, sway right, heave up
-        Assert.Equal([-4, 5, -6, 1, -2, 3], Enumerable.Range(0, 6).Select(i => BitConverter.ToSingle(b, 55 + 4 * i)));
+        // pitch nose down, roll right, yaw rate right, surge forward, sway left (measured, see Encode), heave up
+        Assert.Equal([-4, 5, -6, 1, 2, 3], Enumerable.Range(0, 6).Select(i => BitConverter.ToSingle(b, 55 + 4 * i)));
     }
 
     /// <summary>The program and the definition file SimHub reads must agree, or SimHub drops every packet.</summary>

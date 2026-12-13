@@ -38,7 +38,11 @@ internal sealed class SimHubSender : IDisposable
         }
     }
 
-    /// <summary>Little-endian, no gaps. SimHub counts pitch nose down, sway and yaw rate to the right as positive: the opposite of ours.</summary>
+    /// <summary>
+    /// Little-endian, no gaps. SimHub counts pitch nose down and yaw rate to the right as positive: the opposite of ours.
+    /// Sway: SimHub's generated code says "positive is an acceleration to the right", but measured with 9.13.5 its effect
+    /// "Sway to roll, lean outward" then leans inward. So sway goes out with our sign, positive to the left.
+    /// </summary>
     public static byte[] Encode(CarMotion m, ulong emitter, ulong counter, ulong session, bool running, bool paused, double seconds)
     {
         var b = new byte[PacketSize];
@@ -57,7 +61,7 @@ internal sealed class SimHubSender : IDisposable
         // bytes 41, 42: AI in control, spectator
         BinaryPrimitives.WriteDoubleLittleEndian(s[43..], seconds);
         // bytes 51 to 54: physics discontinuity counter. Our motion never jumps, it fades.
-        ReadOnlySpan<double> fields = [-m.Pitch, m.Roll, -m.YawRate, m.Surge, -m.Sway, m.Heave];
+        ReadOnlySpan<double> fields = [-m.Pitch, m.Roll, -m.YawRate, m.Surge, m.Sway, m.Heave];
         for (var i = 0; i < fields.Length; i++) BinaryPrimitives.WriteSingleLittleEndian(s[(55 + 4 * i)..], (float)fields[i]);
         return b;
     }

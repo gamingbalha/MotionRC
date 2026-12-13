@@ -52,14 +52,14 @@ Tilt the phone and hold it. Close the app, or switch the phone's Wi-Fi off. Expe
 
 1. Start `dotnet run --project rig/RcSimBridge.Rig -- simhub-test`. SimHub's title must change to "RC Sim Bridge" and the bottom line to "Running".
 2. Enable motion in SimHub and start the test again. SimHub holds neutral for some seconds first if its safety delay is on.
-3. Compare the virtual output with the text in the terminal.
+3. Open Tools > "Open effective motion simulator orientation view" and compare it with the text in the terminal. Yaw shows only in Tools > "Open game data view".
 
 | Terminal says | Expected on a platform with left and right actuators |
 |---|---|
 | pitch: nose up, then down | both sides move together |
 | roll: right side down, then left | left and right move against each other |
 | surge: speeding up, then braking | both together, the same direction as nose up, then nose down |
-| sway: pushed to the left, then right | against each other |
+| sway: pushed to the left (left turn), then right | against each other: first the left side up (the seat leans outward, to the right), then the right side up |
 | heave: up, then down | both together |
 | yaw | nothing on a 2 axis platform |
 
@@ -76,13 +76,24 @@ Tilt the phone and hold it. Close the app, or switch the phone's Wi-Fi off. Expe
 | M3 | | | open | |
 | M4 | | | open | |
 | M5 | | | open | |
-| M6 | 2026-12-13 | none | partly | step 1 passed (SimHub 9.13.5): every packet valid, game switched by itself. Virtual output open |
+| M6 | 2026-12-13 | none | yes | SimHub 9.13.5, 2 axis seat mover, SMC3 off, only the virtual output: all axes correct. Sway was mirrored first, fixed |
 | M7 | | | open | |
 
 ## Emulator check (done during development, no hardware)
 
 App and rig program together, Android emulator (API 37): 100 packets per second, 0 lost, output 80 ms after the movement with `delay_ms` 80. A simulated push forward gave positive surge and, as it did not end, slowly turned into pitch (see "Motion" in `rig/README.md`). Closing the app switched the motion off, after a restart it came back.
 
-SimHub's own "telemetry receiver tester" showed every packet of `simhub-test` as valid, and a push to the left as negative sway, as SimHub defines it.
+SimHub's own "telemetry receiver tester" showed every packet of `simhub-test` as valid.
+
+M6, first peak of each movement, sampled about once per second, so the real peaks are a bit higher (50 % = middle):
+
+| Movement | Platform | Left | Right |
+|---|---|---|---|
+| pitch, nose up 10° | nose up 2.6° | 68 % | 68 % |
+| roll, right side down 10° | right down 2.5° | 60 % | 40 % |
+| surge, speeding up 5 m/s² | nose up 1.7° | 61 % | 61 % |
+| sway, left turn 5 m/s² | right down 0.9° | 54 % | 46 % |
+| heave, up 5 m/s² | both up | 54 % | 54 % |
+| yaw, left 60 °/s | none, the game data view turns left | 50 % | 50 % |
 
 Not covered: real sensors, vibration of a real motor, rotation around the other axes (only simulated in the unit tests).

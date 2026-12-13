@@ -27,7 +27,7 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
 | 1 | ESP32 firmware + USB link, Android app skeleton, watchdog tests | **done, hardware tests passed** |
 | 2 | Rig program (C#), SDL input, profiles, UDP control, mDNS, phone network watchdog | **done, hardware tests passed except the range walk (N12)** |
 | 3 | Low-latency video phone to PC, delay measurement | **done, hardware tests passed** |
-| 4 | IMU to SimHub, filtering, video / motion sync | built, SimHub accepts the data, **tests with phone and motion output open** |
+| 4 | IMU to SimHub, filtering, video / motion sync | built, output tested with SimHub's virtual platform, **tests with the phone open** |
 | 5 | Display modes (16:9, 48:9, VR) | not started |
 | 6 | Remote networking (Tailscale) | not started |
 

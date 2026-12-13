@@ -110,7 +110,7 @@ Needs SimHub 9.11.5 or newer (tested with 9.13.5) on the same PC, and its motion
 
 Available effects: pitch, roll, surge, sway, heave, and yaw rate. Effects that need speed, wheels or an engine are not available: the phone does not measure them. Our limits are only the first barrier. Set up the gains and limits of your platform in SimHub too.
 
-SimHub's "External Sim Integration" is still called beta by its authors. The packet is 79 bytes over UDP. SimHub does not document it on its website, the definition editor (Settings > "Enable simulations telemetry definition authoring tools") generates the layout from the `.simdef` file. Change the fields only there, then update `SimHub.cs`; a test checks that both agree. SimHub counts pitch nose down, sway and yaw rate to the right as positive, the program converts that.
+SimHub's "External Sim Integration" is still called beta by its authors. The packet is 79 bytes over UDP. SimHub does not document it on its website, the definition editor (Settings > "Enable simulations telemetry definition authoring tools") generates the layout from the `.simdef` file. Change the fields only there, then update `SimHub.cs`; a test checks that both agree. SimHub counts pitch nose down and yaw rate to the right as positive, the program converts that. For sway the generated code says "positive is an acceleration to the right", but in SimHub 9.13.5 the effect "Sway to roll" set to "Lean outward when cornering" then leans inward. So the program sends sway positive to the left. If a later SimHub version leans the wrong way, change the effect's direction there.
 
 ## Safety behavior
 
