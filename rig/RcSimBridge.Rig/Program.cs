@@ -268,7 +268,8 @@ internal static class Commands
     {
         var input = profile.Input;
         var configId = (uint)Random.Shared.NextInt64(1, uint.MaxValue); // new per run, never 0
-        var latch = new ThrottleLatch();
+        var arm = new PedalArm();
+        var lastOpen = joy.LastOpenMs;
         var periodNs = 1_000_000_000L / profile.ControlRateHz;
         long lastPing = 0, lastConfig = 0, lastDraw = 0, lastRescan = Ns(), rateStart = Ns(), rateCount = 0;
         double sendRate = 0;
@@ -287,22 +288,18 @@ internal static class Commands
 
             // Any missing or ambiguous device or axis: send neutral. Never treat a missing value as a pedal position.
             // Non-short-circuit & so every axis is checked and every out value assigned.
-            // A re-plugged wheel can report bogus pedal values while it starts up (G29: during its calibration),
-            // including a "released" reading that would free the latch. Ignore all input until it has settled.
-            var settleLeft = input.SettleMs - (Environment.TickCount64 - joy.LastOpenMs);
-            var ok = settleLeft <= 0
-                     & joy.TryRead(input.Steering, out var rawSteer, out var p1)
+            var ok = joy.TryRead(input.Steering, out var rawSteer, out var p1)
                      & joy.TryRead(input.Throttle, out var rawThrottle, out var p2)
                      & joy.TryRead(input.Brake, out var rawBrake, out var p3);
-            var problem = settleLeft > 0 ? $"waiting {settleLeft / 1000.0:F1} s for a newly connected device to settle"
-                : p1 != null ? "steering: " + p1 : p2 != null ? "throttle: " + p2 : p3 != null ? "brake: " + p3 : null;
+            var problem = p1 != null ? "steering: " + p1 : p2 != null ? "throttle: " + p2 : p3 != null ? "brake: " + p3 : null;
             var s = ok ? Mapping.Steering(rawSteer, input.Steering) : 0;
             var t = ok ? Mapping.Pedal(rawThrottle, input.Throttle) : 0;
             var b = ok ? Mapping.Pedal(rawBrake, input.Brake) : 0;
-            var steer = Mapping.ToProtocol(s);
-            var throttle = latch.Apply((ushort)Mapping.ToProtocol(t), ok);
-            var brake = (ushort)Mapping.ToProtocol(b);
-            link.SendControl(steer, throttle, brake);
+            // A quick re-plug may never show up as a missing device.
+            if (joy.LastOpenMs != lastOpen) arm.Reset();
+            lastOpen = joy.LastOpenMs;
+            if (arm.Update(t, b, ok, Environment.TickCount64)) link.SendControl(Mapping.ToProtocol(s), (ushort)Mapping.ToProtocol(t), (ushort)Mapping.ToProtocol(b));
+            else link.SendControl(0, 0, 0);
             rateCount++;
 
             if (now - lastPing >= 200_000_000)
@@ -331,7 +328,7 @@ internal static class Commands
                 lastDraw = now;
                 while (!Console.IsInputRedirected && Console.KeyAvailable)
                     if (Console.ReadKey(true).Key == ConsoleKey.L) motion.Level();
-                var lines = StatusLines(profile, joy, link, problem, s, t, b, latch.Latched, sendRate, confirmed);
+                var lines = StatusLines(profile, joy, link, problem, s, t, b, arm, sendRate, confirmed);
                 lines.AddRange(MotionLines(link, motion, output.Latest));
                 lines.Add(simHub);
                 Screen.Draw(lines);
@@ -358,7 +355,7 @@ internal static class Commands
     }
 
     private static List<string> StatusLines(RigProfile p, Joysticks joy, PhoneLink link, string? inputProblem,
-        double s, double t, double b, bool rigLatch, double sendRate, bool confirmed)
+        double s, double t, double b, PedalArm arm, double sendRate, bool confirmed)
     {
         var lines = new List<string>
         {
@@ -369,7 +366,10 @@ internal static class Commands
                 ? $"Input:    steering {s,6:F3} | throttle {t,5:F3} | brake {b,5:F3}"
                 : $"Input:    SENDING NEUTRAL, {inputProblem} (see 'rig axes' and the profile's input section)",
         };
-        if (rigLatch) lines.Add("          Throttle held at 0 until the pedal is released (start or device lost)");
+        if (inputProblem == null && !arm.Armed)
+            lines.Add(arm.Ready
+                ? "          NOT ARMED, sending neutral: now release both pedals"
+                : "          NOT ARMED, sending neutral: press throttle and brake fully together for a second, then release both");
         lines.Add($"Sending:  {sendRate,5:F1} /s (profile {p.ControlRateHz} Hz)");
 
         var st = link.Status;

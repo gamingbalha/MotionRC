@@ -81,6 +81,6 @@ Used by the rig program only. Find your device names and axis numbers with `rig 
 
 Steering uses the whole axis range: set your wheel's rotation (for example 180 to 360 degrees) in its driver software (Logitech G Hub, Fanatec, ...), or a 900 degree wheel needs 450 degrees of turn for full lock.
 
-`input.settle_ms` (default 10000): after any controller is connected (program start or re-plug), the rig sends neutral for this long and then waits for the pedal to be released. A Logitech G29 reports bogus pedal values while it calibrates after plug-in; without this wait a re-plugged wheel could drive the car. Raise it if your wheel takes longer (watch `rig axes` while you plug it in).
+**Arming:** after the start and after a controller was unplugged, the rig sends neutral until you have pressed throttle and brake fully together (0.3 to 5 s) and released both. A stuck pedal cannot move the car that way, and a Logitech G29 only knows its pedal positions after they have moved once. "Fully" means 0.8 or more and "released" means 0 on the Input line: raise `deadzone` if a released pedal does not reach 0. The old field `settle_ms` is ignored.
 
 If your pedals share one combined axis (an option in some wheel drivers), switch to separate axes in the driver.

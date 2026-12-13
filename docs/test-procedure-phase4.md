@@ -12,7 +12,7 @@ M1 to M7 need only the phone and the PC, no car and no ESP32. **M6 and M7 use Si
 
 ## M1: logic unit tests (PC, no hardware)
 
-`dotnet test rig` (38 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
+`dotnet test rig` (39 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
 
 ## M2: level calibration
 

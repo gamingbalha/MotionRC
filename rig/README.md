@@ -48,7 +48,7 @@ Pedals that share one combined axis (an old Windows option for some wheels) are 
 |---|---|
 | Devices | controllers found (rescanned every second, so plugging in later works) |
 | Input | mapped values: steering -1..1, throttle and brake 0..1 |
-| Throttle held at 0 | the rig's own latch: after start and after a device was missing, throttle stays 0 until you release the pedal |
+| NOT ARMED | after start and after a device was missing, the rig sends neutral. Press throttle and brake fully together for about a second, then release both |
 | Sending | control packets per second (should match the profile, 100) |
 | Phone | the phone's state (`DRIVING`, `NETWORK TIMEOUT`, ...), USB to the ESP32, ESP32 state and whether it runs the profile's calibration |
 | profile | `confirmed` once the phone has the profile this run pushed |
@@ -116,8 +116,8 @@ SimHub's "External Sim Integration" is still called beta by its authors. The pac
 ## Safety behavior
 
 - A mapped device or axis missing (unplugged, wrong name or number): the program sends **neutral**, never a guessed value.
-- When a controller is connected (start or re-plug), the program sends neutral for `input.settle_ms` (10 s) while the device starts up. The Input line shows "waiting ... to settle".
-- After that, the throttle stays at 0 until the pedal is seen released. This also covers the program start with the pedal pressed.
+- **Arming:** after the start and after a controller was unplugged, the program sends neutral (steering too) until throttle and brake were pressed fully together and then released.
+- Let a wheel finish its own calibration before you arm. The program cannot know when that is over.
 - The phone has its own watchdog and latch (`protocol/PROTOCOL.md` 2.3). If this program hangs, crashes or loses the network, the phone sends neutral after `phone_net_timeout_ms`.
 - Only one PC controls the car: the last one that sent a profile. Starting the program on a second PC takes over.
 

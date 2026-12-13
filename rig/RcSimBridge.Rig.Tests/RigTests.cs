@@ -82,16 +82,43 @@ public class MappingTests
     }
 
     [Fact]
-    public void ThrottleLatch()
+    public void PedalsMustBePressedTogetherAndReleasedToArm()
     {
-        var l = new ThrottleLatch();
-        Assert.Equal(0, l.Apply(500, true)); // pedal held at start
-        Assert.Equal(0, l.Apply(0, true));
-        Assert.Equal(500, l.Apply(500, true));
-        Assert.Equal(0, l.Apply(500, false)); // device lost
-        Assert.Equal(0, l.Apply(500, true)); // back, but not released yet
-        Assert.Equal(0, l.Apply(0, true));
-        Assert.Equal(300, l.Apply(300, true));
+        var arm = new PedalArm();
+        long ms = 0;
+        bool Hold(double throttle, double brake, int forMs, bool ok = true)
+        {
+            for (var end = ms + forMs; ms < end; ms += 10) arm.Update(throttle, brake, ok, ms);
+            return arm.Armed;
+        }
+
+        Assert.False(Hold(0.2, 0.2, 1000)); // G29 before the pedals have moved
+        Assert.False(Hold(0, 0, 1000)); // released alone is not enough
+        Assert.False(Hold(0, 1, 1000)); // stuck brake, which is reverse on some cars
+        Assert.False(Hold(1, 0, 1000));
+        Assert.False(Hold(0, 0, 1000)); // one after the other is not together
+        Assert.False(Hold(1, 1, 100) | Hold(0, 0, 1000)); // a jump while the wheel starts up
+        Assert.False(Hold(0.9, 0.85, 1000)); // pressed
+        Assert.True(arm.Ready);
+        Assert.False(Hold(0.5, 0, 200));
+        Assert.True(Hold(0, 0, 10));
+        Assert.True(Hold(1, 0, 1000)); // driving
+
+        Assert.False(Hold(1, 0, 10, ok: false)); // device lost
+        Assert.False(Hold(1, 0, 1000) | Hold(0, 0, 1000)); // back: arm again
+        Assert.True(Hold(1, 1, 500) | Hold(0, 0, 10));
+    }
+
+    [Fact]
+    public void WrongInvertDoesNotArm()
+    {
+        var arm = new PedalArm(); // at rest both pedals read 1, pressed they read 0
+        long ms = 0;
+        for (var press = 0; press < 3; press++)
+        {
+            for (var i = 0; i < 600; i++) Assert.False(arm.Update(1, 1, true, ms += 10));
+            for (var i = 0; i < 100; i++) Assert.False(arm.Update(0, 0, true, ms += 10));
+        }
     }
 }
 

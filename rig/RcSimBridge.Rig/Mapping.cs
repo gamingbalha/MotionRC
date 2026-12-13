@@ -49,18 +49,34 @@ internal static class Mapping
 }
 
 /// <summary>
-/// The rig's own throttle latch: throttle stays 0 at start and after a device was missing,
-/// until the pedal is seen released. A re-plugged device can report a bogus value before
-/// its first real reading; this keeps that from reaching the car.
+/// Nothing drives until the driver has pressed throttle and brake fully together and released both, at start and after
+/// a device was missing. A stuck pedal cannot move the car that way, and pedals that do not know their position until
+/// they have moved once (Logitech G29) have found it.
 /// </summary>
-internal sealed class ThrottleLatch
+internal sealed class PedalArm
 {
-    public bool Latched { get; private set; } = true;
+    private const double Full = 0.8; // stiff brake pedals do not always reach 1
+    private const long MinMs = 300; // a wheel that starts up can jump from "pressed" to "released"
+    private const long MaxMs = 5000; // longer is a pedal at rest with a wrong "invert", not a press
 
-    public ushort Apply(ushort throttle, bool inputOk)
+    private bool full = true; // pressed from the beginning does not count
+    private long? fullSince;
+
+    public bool Armed { get; private set; }
+
+    /// <summary>Pressed long enough, only the release is missing.</summary>
+    public bool Ready { get; private set; }
+
+    public void Reset() => (full, fullSince, Armed, Ready) = (true, null, false, false);
+
+    public bool Update(double throttle, double brake, bool inputOk, long nowMs)
     {
-        if (!inputOk) Latched = true;
-        else if (throttle == 0) Latched = false;
-        return Latched ? (ushort)0 : throttle;
+        if (!inputOk) Reset();
+        if (!inputOk || Armed) return Armed;
+        var pressed = throttle >= Full && brake >= Full;
+        if (pressed && !full) fullSince = nowMs;
+        if (pressed || full) Ready = nowMs - fullSince is >= MinMs and <= MaxMs;
+        full = pressed;
+        return Armed = Ready && throttle == 0 && brake == 0;
     }
 }

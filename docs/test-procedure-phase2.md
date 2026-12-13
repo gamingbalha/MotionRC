@@ -47,7 +47,7 @@ It acts as a rig and checks 13 rules from the phone's answers: profile push, thr
 
 Expected: `13/13 passed`. Note the "network timeout ... reported X ms" value: **X should be about 300 to 450 ms** (300 ms timeout + up to 100 ms until the next status + Wi-Fi). Note the RTT line.
 
-## N4: input mapping and direction
+## N4: input mapping and direction (wheels off the ground, arm first)
 
 1. `dotnet run --project rig/RcSimBridge.Rig -- run`, Input line shows the values.
 2. Turn the wheel left: the car's wheels steer **left**. If they steer right, set `"steering": { "reverse": true }` (the servo side, not `input.steering.invert`).
@@ -58,7 +58,7 @@ Expected: `13/13 passed`. Note the "network timeout ... reported X ms" value: **
 1. Stop the rig. Press the throttle pedal and keep it pressed.
 2. Start the rig.
 
-Expected: the rig shows "Throttle held at 0 until the pedal is released", **the wheels stay stopped**. Release the pedal, press it again: the wheels spin (slowly, 30 % limit).
+Expected: the rig shows "NOT ARMED", **the wheels stay stopped**, also with the brake held. Press both pedals fully for a second and release both, then press the throttle: the wheels spin (slowly, 30 % limit).
 
 ## N6: rig program killed while driving
 
@@ -69,7 +69,7 @@ Expected: **the wheels stop within about 300 to 400 ms.** The app shows `Network
 
 3. Keep the pedal pressed and start the rig again.
 
-Expected: profile confirmed, `DRIVING`, `phone throttle latch ON`, **wheels stay stopped** until you release the pedal.
+Expected: profile confirmed, the rig shows "NOT ARMED", **wheels stay stopped** until you arm (press both pedals fully, release both).
 
 Tip for timing: film the wheel and the PC screen together with slow-motion video (240 fps = about 4 ms per frame), from the moment the console window disappears to the moment the wheel stops.
 
@@ -92,7 +92,7 @@ Expected: wheels stop within about 300 to 400 ms. The USB link and the ESP32 kee
 1. Throttle at about half, wheels spin.
 2. Pull the wheel's (or the pedals') USB cable at the PC.
 
-Expected: **the wheels stop at once** (the rig sends neutral, no timeout needed). The rig shows "SENDING NEUTRAL" with the reason. Plug it back in with the pedal released and do not touch it: the rig shows "waiting ... to settle" for 10 s (`input.settle_ms`), **the wheels stay stopped the whole time**, also while the wheel calibrates. Then press the pedal: the wheels spin. Repeat with the pedal pressed while plugging in: the wheels stay stopped until the pedal is released.
+Expected: **the wheels stop at once** (the rig sends neutral, no timeout needed). The rig shows "SENDING NEUTRAL" with the reason. Plug it back in and do not touch it: the rig shows "NOT ARMED", **the wheels stay stopped the whole time**, also while the wheel calibrates. Press both pedals fully for a second and release both, then press the throttle: the wheels spin. Repeat with one pedal pressed while plugging in: the wheels stay stopped until you arm.
 
 ## N10: Ctrl+C
 
@@ -141,6 +141,7 @@ If you can, repeat on 2.4 GHz and on 5 GHz.
 | N7 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
 | N8 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
 | N9 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | passed after adding settle_ms 10000 (G29 calibration moved the pedal axes) |
+| N5, N6, N9 again | | | | open | arming replaced `settle_ms` on 2026-12-13, repeat with the wheels off the ground |
 | N10 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | passed after the SDL signal handler fix |
 | N11 | 2026-12-12 | not recorded | S24 Ultra / 16 | pass | reported by the tester, no numbers recorded |
 | N12 | | | | open | Wi-Fi covers the whole house, needs a larger area |

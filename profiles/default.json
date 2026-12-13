@@ -46,7 +46,6 @@
   "input": {
     "steering": { "device": "", "axis": 0, "invert": false, "deadzone": 0.02, "curve": 1.0 },
     "throttle": { "device": "", "axis": 1, "invert": false, "deadzone": 0.05, "curve": 1.0 },
-    "brake": { "device": "", "axis": 2, "invert": false, "deadzone": 0.05, "curve": 1.0 },
-    "settle_ms": 10000
+    "brake": { "device": "", "axis": 2, "invert": false, "deadzone": 0.05, "curve": 1.0 }
   }
 }
