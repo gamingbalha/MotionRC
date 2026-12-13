@@ -11,19 +11,19 @@
   "phone_net_timeout_ms": 300,
   "steering": {
     "min_us": 1000,
-    "center_us": 1500,
+    "center_us": 1400,
     "max_us": 2000,
-    "reverse": false
+    "reverse": true
   },
   "throttle": {
     "min_us": 1250,
     "center_us": 1725,
     "max_us": 2200,
-    "reverse": false
+    "reverse": true
   },
   "esc": {
     "mode": "forward_brake",
-    "max_throttle_pct": 30
+    "max_throttle_pct": 100
   },
   "video": {
     "width": 1280,

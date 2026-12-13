@@ -28,10 +28,10 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 
 ## ESCs that only have forward / reverse
 
-`truck.json` is an example: neutral at 1725 µs, full forward 2200, full reverse 1250. With such an ESC:
+`truck.json` is an example, calibrated on a real truck: neutral at 1725 µs, full forward 1250, full reverse 2200 (`throttle.reverse` is on, because this ESC drives forward below neutral). It has `max_throttle_pct` 100 because this truck is geared down and slow. **Start with 30 on any other car.** With such an ESC:
 
 - **The brake pedal drives backwards.** There is no brake, and after a failsafe the car rolls out.
-- **`max_throttle_pct` limits only forward.** The brake pedal always goes down to `throttle.min_us`. Raise `min_us` toward neutral to limit reverse.
+- **`max_throttle_pct` limits only forward.** The brake pedal always goes to the end of the range: `throttle.min_us`, or `max_us` with `throttle.reverse`. Move that value toward neutral to limit reverse.
 - **Always start the rig with the right profile.** With another car's profile the resting pulse is not this ESC's neutral, and the motor can run with no pedal pressed.
 
 ## Finding your ESC's neutral
