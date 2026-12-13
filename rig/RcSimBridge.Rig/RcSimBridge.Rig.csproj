@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- SimHub reads these from the folder of the program. -->
+    <None Include="..\simhub\*.*" LinkBase="simhub" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RcSimBridge.Rig.Tests" />
   </ItemGroup>
 

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Numerics;
 using System.Text.Json;
 
@@ -17,8 +18,11 @@ internal sealed record VideoMap(int Width = 1280, int Height = 720, int Fps = 60
 /// <summary>Optional section: profiles from before Phase 4 do not have it.</summary>
 internal sealed record MotionMap(
     string Forward = "-z", double FilterHz = 5, double DelayMs = 80, double AccelGain = 1, double MaxAccel = 10,
-    double AngleGain = 1, double MaxAngleDeg = 20, double MaxYawRateDps = 180)
+    double AngleGain = 1, double MaxAngleDeg = 20, double MaxYawRateDps = 180, string Simhub = "127.0.0.1:30777")
 {
+    /// <summary>Where SimHub listens, or null if switched off with an empty text.</summary>
+    public IPEndPoint? SimHubAddress => Simhub == "" ? null : IPEndPoint.Parse(Simhub);
+
     /// <summary>The phone side that points to the front of the car, in phone axes. Zero if the text is not valid.</summary>
     public Vector3 ForwardVector => Forward switch
     {
@@ -78,6 +82,8 @@ internal static class ProfileLoader
         if (mo.MaxAccel is < 0 or > 50) throw new InvalidDataException("motion.max_accel must be 0..50");
         if (mo.MaxAngleDeg is < 0 or > 45) throw new InvalidDataException("motion.max_angle_deg must be 0..45");
         if (mo.MaxYawRateDps is < 0 or > 720) throw new InvalidDataException("motion.max_yaw_rate_dps must be 0..720");
+        if (mo.Simhub != "" && !(IPEndPoint.TryParse(mo.Simhub, out var sh) && sh.Port != 0 && sh.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
+            throw new InvalidDataException("motion.simhub must be an IPv4 address with port, like 127.0.0.1:30777, or empty for off");
         // One Wi-Fi frame without IP fragmentation (PROTOCOL.md 2.2).
         if (Protocol.HeaderSize + 4 + json.Length > 1200)
             throw new InvalidDataException($"profile is {json.Length} bytes minified, the limit is {1200 - Protocol.HeaderSize - 4}");

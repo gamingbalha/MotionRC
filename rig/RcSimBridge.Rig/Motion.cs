@@ -39,6 +39,7 @@ internal sealed class MotionProcessor(MotionMap map)
     private CarMotion input, stage1, stage2;
     private long lastUs;
     private double fade;
+    private CarMotion held; // last output before fading
     private long lastOutputUs;
 
     /// <summary>Why there is no motion, in words, or null.</summary>
@@ -49,6 +50,9 @@ internal sealed class MotionProcessor(MotionMap map)
 
     /// <summary>How long after the real movement the last output came, in ms. NaN without data.</summary>
     public double OutputAgeMs { get; private set; } = double.NaN;
+
+    /// <summary>False when nothing moves because there is no data, and the fade is over.</summary>
+    public bool Active { get; private set; }
 
     /// <summary>Forget the resting position and take it again as soon as the car stands still.</summary>
     public void Level()
@@ -107,18 +111,20 @@ internal sealed class MotionProcessor(MotionMap map)
             var live = level && phoneNowUs != null && history.Count > 0 && phoneNowUs - lastUs < StaleUs;
             if (level) Problem = live ? null : "sensor data stopped";
             fade = Math.Clamp(fade + (live ? dt : -dt) / FadeSeconds, 0, 1);
-            if (history.Count == 0 || fade == 0)
+            Active = history.Count > 0 && fade > 0;
+            if (!Active)
             {
                 OutputAgeMs = double.NaN;
                 return default;
             }
 
+            if (phoneNowUs is not { } now) return held.Scale(fade);
             var newest = history[^1];
-            if (phoneNowUs is not { } now) return newest.Value.Scale(fade);
             var wanted = now - (long)(Math.Max(0, map.DelayMs - FilterDelayMs) * 1000);
             var i = history.FindLastIndex(h => h.TimeUs <= wanted);
             var (time, value) = i < 0 ? history[0] : i == history.Count - 1 ? newest : Between(history[i], history[i + 1], wanted);
             OutputAgeMs = (now - time) / 1000.0 + FilterDelayMs;
+            held = value;
             return value.Scale(fade);
         }
     }
@@ -193,20 +199,22 @@ internal sealed class MotionProcessor(MotionMap map)
     }
 }
 
-/// <summary>Computes the motion 100 times per second on its own thread, so that it cannot hold up the control loop.</summary>
+/// <summary>Computes and sends the motion 100 times per second on its own thread, so that it cannot hold up the control loop.</summary>
 internal sealed class MotionOutput : IDisposable
 {
     private readonly MotionProcessor processor;
     private readonly PhoneLink link;
+    private readonly SimHubSender? simHub;
     private readonly Thread thread;
     private readonly Lock latest = new();
     private CarMotion last;
     private volatile bool stop;
 
-    public MotionOutput(MotionProcessor processor, PhoneLink link)
+    public MotionOutput(MotionProcessor processor, PhoneLink link, SimHubSender? simHub)
     {
         this.processor = processor;
         this.link = link;
+        this.simHub = simHub;
         link.ImuReceived = processor.Add;
         thread = new Thread(Loop) { IsBackground = true, Name = "motion" };
         thread.Start();
@@ -219,13 +227,16 @@ internal sealed class MotionOutput : IDisposable
 
     private void Loop()
     {
-        while (!stop)
+        // After the stop: fade out, so that the platform does not fall back from a tilt.
+        while (!stop || processor.Active)
         {
             var now = (long)Protocol.NowUs();
-            var m = processor.Output(link.ClockOffsetUs is { } offset ? now + offset : null, now);
+            var m = processor.Output(!stop && link.ClockOffsetUs is { } offset ? now + offset : null, now);
             lock (latest) last = m;
+            simHub?.Send(m, paused: !processor.Active);
             SDL.SDL3.SDL_DelayPrecise(10_000_000);
         }
+        for (var i = 0; i < 3; i++) simHub?.Send(default, paused: true, running: false); // more than one: UDP can lose it
     }
 
     public void Dispose()

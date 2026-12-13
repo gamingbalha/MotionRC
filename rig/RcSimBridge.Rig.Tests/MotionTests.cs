@@ -162,6 +162,25 @@ public class MotionTests
     }
 
     [Fact]
+    public void FadesWithoutAJumpAtTheEnd()
+    {
+        var car = new Car(new MotionMap(DelayMs: 300), Landscape());
+        car.Run(200);
+        CarMotion m = default;
+        for (var i = 1; i <= 50; i++) m = car.Step(new Vector3(i * 0.1f, 0, 0), Quaternion.Identity); // delayed value far behind the newest
+        var previous = m.Surge;
+        Assert.InRange(previous, 1, 3);
+        for (var i = 1; i <= 60; i++)
+        {
+            var now = car.Motion.Output(null, car.TimeUs + i * 10_000).Surge; // the program ends
+            Assert.InRange(previous - now, 0, 0.1);
+            previous = now;
+        }
+        Assert.Equal(0, previous);
+        Assert.False(car.Motion.Active);
+    }
+
+    [Fact]
     public void GarbageIsIgnored()
     {
         var car = new Car(new MotionMap(), Landscape());
@@ -183,6 +202,33 @@ public class MotionTests
         Assert.True(Protocol.TryImu(b, out var d));
         Assert.Equal(new Protocol.ImuData(4_990_000, new(1, -2, 9.5f), new(0.5f, -0.25f, 0), new(0, 0, 0, 1), true, true), d);
         Assert.False(Protocol.TryImu(b.AsSpan(0, 67), out _));
+    }
+
+    /// <summary>Offsets and signs as in the code SimHub's definition editor generates (packed struct, 79 bytes).</summary>
+    [Fact]
+    public void SimHubPacket()
+    {
+        var b = SimHubSender.Encode(new(1, 2, 3, 4, 5, 6), 0x1122334455667788, 9, 0x99, true, false, 1.5);
+        Assert.Equal(79, b.Length);
+        Assert.Equal("1DF99BBA58321F0101000000" + "8877665544332211" + "00" + "0900000000000000" + "0100" + "9900000000000000" + "00010000",
+            Convert.ToHexString(b, 0, 43));
+        Assert.Equal(1.5, BitConverter.ToDouble(b, 43));
+        Assert.Equal(0u, BitConverter.ToUInt32(b, 51));
+        // pitch nose down, roll right, yaw rate right, surge forward, sway right, heave up
+        Assert.Equal([-4, 5, -6, 1, -2, 3], Enumerable.Range(0, 6).Select(i => BitConverter.ToSingle(b, 55 + 4 * i)));
+    }
+
+    /// <summary>The program and the definition file SimHub reads must agree, or SimHub drops every packet.</summary>
+    [Fact]
+    public void SimHubDefinitionMatches()
+    {
+        var d = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "simhub", "rc-sim-bridge.simdef")))!;
+        Assert.Equal(SimHubSender.DefinitionId, (string)d["UniqueId"]!);
+        Assert.Equal(SimHubSender.GameSignature, (uint)d["GameSignature"]!);
+        Assert.Equal(SimHubSender.TelemetrySignature, (uint)d["TelemetrySignature"]!);
+        Assert.Equal(new MotionMap().SimHubAddress!.Port, (int)d["DefaultUDPPort"]!);
+        Assert.Equal(["PitchDegrees", "RollDegrees", "YawRateDegreesPerSecond", "LocalSurgeMs2", "LocalSwayMs2", "LocalHeaveMs2"],
+            d["TelemetryDefinition"]!["Fields"]!.AsArray().Select(f => (string)f!["FieldType"]!));
     }
 
     [Fact]

@@ -9,6 +9,7 @@ return args.FirstOrDefault() switch
     "axes" => Commands.Axes(),
     "run" => await Commands.Run(args[1..]),
     "video" => await Commands.Video(args[1..]),
+    "simhub-test" => Commands.SimHubTest(args[1..]),
     _ => Commands.Help(),
 };
 
@@ -30,6 +31,9 @@ internal static class Commands
                   Keys: F full screen, S numbers on / off, Esc quit.
                   --latency  measure the delay from light to screen: point the camera at the window
                   --check    no window: receive that many frames, print the numbers
+              rig simhub-test [--profile <file>]
+                  Send a slow test movement to SimHub, one axis after the other. Needs no phone.
+                  Careful: if motion is enabled in SimHub, a connected motion rig moves.
             """);
         return 2;
     }
@@ -116,8 +120,12 @@ internal static class Commands
         if (video) Process.Start(Environment.ProcessPath!, ["video", "--profile", profilePath, "--phone", phone.Address.ToString()]);
         using var joy = new Joysticks();
         using var link = new PhoneLink(phone);
-        var motion = new MotionProcessor(profile.Motion ?? new MotionMap());
-        using (var output = new MotionOutput(motion, link)) Drive(profile, json, joy, link, motion, output);
+        var map = profile.Motion ?? new MotionMap();
+        var motion = new MotionProcessor(map);
+        var problem = map.SimHubAddress == null ? "off (motion.simhub is empty)" : SimHubSender.Register();
+        using var simHub = map.SimHubAddress is { } address ? new SimHubSender(address) : null;
+        using var output = new MotionOutput(motion, link, simHub); // disposed after the car got its neutral below
+        Drive(profile, json, joy, link, motion, output, "SimHub:   " + (problem ?? $"sending to {map.Simhub}"));
 
         // Stop the car at once instead of waiting for the phone's network timeout.
         for (var i = 0; i < 5; i++)
@@ -126,6 +134,64 @@ internal static class Commands
             Thread.Sleep(10);
         }
         Console.WriteLine("Stopped, neutral sent.");
+        return 0;
+    }
+
+    /// <summary>Moves one axis at a time, to check directions in SimHub without phone and car.</summary>
+    public static int SimHubTest(string[] args)
+    {
+        var profilePath = Path.Combine("profiles", "default.json");
+        if (args is ["--profile", var file]) profilePath = file;
+        else if (args.Length > 0) return Help();
+        MotionMap map;
+        try
+        {
+            map = ProfileLoader.Load(profilePath).Profile.Motion ?? new MotionMap();
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Cannot load the profile: {e.Message}");
+            return 1;
+        }
+        if (map.SimHubAddress is not { } address)
+        {
+            Console.Error.WriteLine("motion.simhub is empty in this profile: SimHub output is off.");
+            return 1;
+        }
+        Console.WriteLine(SimHubSender.Register() ?? $"Sending to SimHub at {address}. Ctrl+C stops.");
+
+        StopOnCtrlC();
+        using var simHub = new SimHubSender(address);
+        (string Text, CarMotion Peak)[] steps =
+        [
+            ("nothing, level", default),
+            ("pitch: nose up, then down", new(0, 0, 0, 10, 0, 0)),
+            ("roll: right side down, then left", new(0, 0, 0, 0, 10, 0)),
+            ("surge: speeding up, then braking", new(5, 0, 0, 0, 0, 0)),
+            ("sway: pushed to the left (left turn), then right", new(0, 5, 0, 0, 0, 0)),
+            ("heave: up, then down", new(0, 0, 5, 0, 0, 0)),
+            ("yaw: turning left, then right", new(0, 0, 0, 0, 0, 60)),
+        ];
+        double k = 0;
+        CarMotion peak = default;
+        foreach (var (text, next) in steps)
+        {
+            if (stop) break;
+            Console.WriteLine(text);
+            peak = next;
+            for (var i = 0; i < 600 && !stop; i++) // 6 s: a full sine, then 2 s rest
+            {
+                k = i < 400 ? Math.Sin(i * 2 * Math.PI / 400) : 0;
+                simHub.Send(peak.Scale(k));
+                SDL.SDL3.SDL_DelayPrecise(10_000_000); // Thread.Sleep would take 15 ms
+            }
+        }
+        for (var i = 50; i > 0; i--) // stopped in the middle: back to level, no jump
+        {
+            simHub.Send(peak.Scale(k * i / 50));
+            SDL.SDL3.SDL_DelayPrecise(10_000_000);
+        }
+        for (var i = 0; i < 3; i++) simHub.Send(default, paused: true, running: false);
         return 0;
     }
 
@@ -198,7 +264,7 @@ internal static class Commands
         return null;
     }
 
-    private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link, MotionProcessor motion, MotionOutput output)
+    private static void Drive(RigProfile profile, byte[] json, Joysticks joy, PhoneLink link, MotionProcessor motion, MotionOutput output, string simHub)
     {
         var input = profile.Input;
         var configId = (uint)Random.Shared.NextInt64(1, uint.MaxValue); // new per run, never 0
@@ -267,6 +333,7 @@ internal static class Commands
                     if (Console.ReadKey(true).Key == ConsoleKey.L) motion.Level();
                 var lines = StatusLines(profile, joy, link, problem, s, t, b, latch.Latched, sendRate, confirmed);
                 lines.AddRange(MotionLines(link, motion, output.Latest));
+                lines.Add(simHub);
                 Screen.Draw(lines);
             }
 

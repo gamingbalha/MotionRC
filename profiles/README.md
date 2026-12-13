@@ -31,6 +31,7 @@ The rig program loads a profile (`--profile`, default `profiles/default.json`) a
 | `motion.accel_gain` / `max_accel` | 1.0 / 10 | Factor for surge, sway and heave, then the hard limit in m/s². |
 | `motion.angle_gain` / `max_angle_deg` | 1.0 / 20 | Factor for pitch, roll and yaw rate, then the hard limit for pitch and roll in degrees. |
 | `motion.max_yaw_rate_dps` | 180 | Hard limit for the yaw rate in degrees per second. |
+| `motion.simhub` | `127.0.0.1:30777` | Where SimHub listens. Empty (`""`) = no output to SimHub. |
 
 ## Phone position (`motion.forward`)
 

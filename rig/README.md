@@ -83,7 +83,7 @@ dotnet run --project rig/RcSimBridge.Rig -- video --check 300
 
 ## Motion
 
-`run` turns the phone's motion sensors into the car's movement and shows it on the "Motion" line. **The output to SimHub is not built yet.**
+`run` turns the phone's motion sensors into the car's movement and shows it on the "Motion" line, and sends it to SimHub.
 
 | Value | Positive means | Unit |
 |---|---|---|
@@ -96,7 +96,21 @@ Order of the steps: level calibration at rest, remove gravity, turn into the car
 - **After the start the car must stand still for a second**, on level ground. Until then motion is off. Press **L** to do it again.
 - **No sensor data for 0.2 s: the motion fades to zero within half a second.** It never holds the last value and never jumps.
 - "sensor to PC" is the time from the phone's sensor to this program. "output ... after the movement" is the full delay including the filter, it should equal `delay_ms`.
+- **Ctrl+C:** the car gets neutral first, then the motion fades to zero.
 - A long, steady acceleration slowly turns into pitch: the phone's sensor fusion cannot tell the two apart for long. This is a limit of every phone sensor.
+
+### SimHub
+
+Needs SimHub 9.11.5 or newer (tested with 9.13.5) on the same PC, and its motion addon for a motion rig. There is nothing to install or to select:
+
+1. `run` registers `simhub/rc-sim-bridge.simdef` at SimHub (a small file in `%LocalAppData%\SimHub\ExternalSims\Registrations`).
+2. SimHub sees the running program `rig` and switches to the game "RC Sim Bridge".
+
+`dotnet run --project rig/RcSimBridge.Rig -- simhub-test` sends slow test movements, one axis after the other, without phone and car. **If motion is enabled in SimHub, a connected motion rig moves.**
+
+Available effects: pitch, roll, surge, sway, heave, and yaw rate. Effects that need speed, wheels or an engine are not available: the phone does not measure them. Our limits are only the first barrier. Set up the gains and limits of your platform in SimHub too.
+
+SimHub's "External Sim Integration" is still called beta by its authors. The packet is 79 bytes over UDP. SimHub does not document it on its website, the definition editor (Settings > "Enable simulations telemetry definition authoring tools") generates the layout from the `.simdef` file. Change the fields only there, then update `SimHub.cs`; a test checks that both agree. SimHub counts pitch nose down, sway and yaw rate to the right as positive, the program converts that.
 
 ## Safety behavior
 
@@ -112,4 +126,4 @@ Order of the steps: level calibration at rest, remove gravity, turn into the car
 dotnet test rig
 ```
 
-Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch, loading `profiles/default.json`, putting video frames together, the delay measurement, and the motion processing with a simulated phone on a car.
+Runs the protocol test vectors (the same bytes as the Android tests), the axis mapping, the device matching, the throttle latch, loading `profiles/default.json`, putting video frames together, the delay measurement, and the motion processing with a simulated phone on a car, and the SimHub packet.

@@ -40,7 +40,8 @@
     "max_accel": 10,
     "angle_gain": 1.0,
     "max_angle_deg": 20,
-    "max_yaw_rate_dps": 180
+    "max_yaw_rate_dps": 180,
+    "simhub": "127.0.0.1:30777"
   },
   "input": {
     "steering": { "device": "", "axis": 0, "invert": false, "deadzone": 0.02, "curve": 1.0 },
