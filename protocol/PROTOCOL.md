@@ -228,7 +228,7 @@ Round-trip time = PC clock now - echoed timestamp. The PONG header carries the p
 | 16 | u64 | sample_us: when the sensor measured, same clock as the header timestamp |
 | 24 | 3 x f32 | acceleration x, y, z in m/s², **with gravity** (at rest: +9.81 along the axis that points up) |
 | 36 | 3 x f32 | rotation rate x, y, z in rad/s, right-handed |
-| 48 | 4 x f32 | orientation as a quaternion x, y, z, w, rotates phone axes into a world with z up. Its compass direction is arbitrary (Android `TYPE_GAME_ROTATION_VECTOR`). |
+| 48 | 4 x f32 | orientation as a quaternion x, y, z, w, rotates phone axes into a world with z up. Its compass direction is arbitrary (Android `TYPE_GAME_ROTATION_VECTOR`). Sent for diagnosis, the rig program does not use it. |
 | 64 | u8 | flags: bit 0 = rotation rate valid, bit 1 = orientation valid |
 | 65 | 3 bytes | reserved, 0 |
 

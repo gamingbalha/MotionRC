@@ -24,6 +24,8 @@ public class MotionTests
     {
         public readonly MotionProcessor Motion = new(map);
         public long TimeUs = 1_000_000;
+        private Quaternion before = mount;
+        private float falseTilt; // rad
 
         /// <summary>One sample 10 ms later, then the output at that moment.</summary>
         public CarMotion Step(Vector3 accel, Quaternion car, Vector3 gyroCar = default, bool send = true)
@@ -31,8 +33,16 @@ public class MotionTests
             TimeUs += 10_000;
             var phone = car * mount; // phone axes to world
             var inPhone = Vector3.Transform(accel + new Vector3(0, 0, G), Quaternion.Conjugate(phone));
+            var turn = Quaternion.Normalize(Quaternion.Conjugate(before) * phone); // since the last sample, in phone axes
+            if (turn.W < 0) turn = -turn;
+            var axis = new Vector3(turn.X, turn.Y, turn.Z);
             var gyro = Vector3.Transform(gyroCar, Quaternion.Conjugate(mount));
-            if (send) Motion.Add(new Protocol.ImuData((ulong)TimeUs, inPhone, gyro, phone, true, true));
+            if (axis.Length() > 1e-6f) gyro += Vector3.Normalize(axis) * (2 * MathF.Atan2(axis.Length(), turn.W) / 0.01f);
+            before = phone;
+            // Like a real phone: its orientation slowly takes a forward acceleration for nose up.
+            falseTilt += (MathF.Atan2(accel.X, G) - falseTilt) * 0.01f / 3;
+            var fused = Quaternion.CreateFromAxisAngle(-Vector3.UnitY, falseTilt) * phone;
+            if (send) Motion.Add(new Protocol.ImuData((ulong)TimeUs, inPhone, gyro, fused, true, true));
             return Motion.Output(TimeUs, TimeUs);
         }
 
@@ -67,12 +77,13 @@ public class MotionTests
         {
             var car = new Car(map, mount);
             Near(default, car.Run(200));
-            return car.Run(200, accel, pose, gyro);
+            return car.Run(60, accel, pose, gyro);
         }
 
-        Near(new(3, 0, 0, 0, 0, 0), After(new Vector3(3, 0, 0))); // speeding up
-        Near(new(0, 2, 0, 0, 0, 0), After(new Vector3(0, 2, 0))); // left turn pulls the car to the left
-        Near(new(0, 0, 4, 0, 0, 0), After(new Vector3(0, 0, 4))); // pushed up by a bump
+        // 0.5: a small part of a steady acceleration already counts as tilt after 0.6 s
+        Near(new(3, 0, 0, 0, 0, 0), After(new Vector3(3, 0, 0)), 0.5); // speeding up
+        Near(new(0, 2, 0, 0, 0, 0), After(new Vector3(0, 2, 0)), 0.5); // left turn pulls the car to the left
+        Near(new(0, 0, 4, 0, 0, 0), After(new Vector3(0, 0, 4)), 0.5); // pushed up by a bump
         Near(new(0, 0, 0, 10, 0, 0), After(pose: Turn(-Vector3.UnitY, 10))); // nose up, and no false surge from gravity
         Near(new(0, 0, 0, 0, 10, 0), After(pose: Turn(Vector3.UnitX, 10))); // right side down, and no false sway
         Near(new(0, 0, 0, 0, 0, 30), After(gyro: new Vector3(0, 0, 30 * Deg))); // turning left
@@ -86,11 +97,25 @@ public class MotionTests
         var mount = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -90 * Deg);
         var car = new Car(new MotionMap(Forward: "y"), mount);
         car.Run(200);
-        Near(new(3, 2, 0, 0, 0, 0), car.Run(200, new Vector3(3, 2, 0)));
+        Near(new(3, 2, 0, 0, 0, 0), car.Run(60, new Vector3(3, 2, 0)), 0.5);
 
         var wrong = new Car(new MotionMap(Forward: "-z"), mount); // the camera looks at the ground
         Near(default, wrong.Run(300, default));
         Assert.Contains("motion.forward", wrong.Motion.Problem);
+    }
+
+    /// <summary>Found on the real truck: surge stayed negative at steady speed after speeding up.</summary>
+    [Fact]
+    public void SurgeGoesBackToZeroAtSteadySpeed()
+    {
+        var car = new Car(new MotionMap(), Landscape());
+        car.Run(200);
+        Assert.InRange(car.Run(150, new Vector3(2, 0, 0)).Surge, 1.8, 2.0); // 1.5 s: 0 to 3 m/s
+        for (var i = 0; i < 300; i++)
+        {
+            var m = car.Step(default, Quaternion.Identity);
+            if (i > 50) Assert.InRange(m.Surge, -0.2, 0.05);
+        }
     }
 
     [Fact]
@@ -135,10 +160,10 @@ public class MotionTests
     {
         var car = new Car(new MotionMap(DelayMs: delay), Landscape());
         car.Run(200);
-        // A slowly growing acceleration: value / slope = time, so the delay can be read off directly.
+        // A slowly growing turn: value / slope = time, so the delay can be read off directly.
         CarMotion m = default;
-        for (var i = 1; i <= 200; i++) m = car.Step(new Vector3(i * 0.02f, 0, 0), Quaternion.Identity);
-        Assert.Equal(delay, 2000 - m.Surge / 2.0 * 1000, 1.0); // slope 2 m/s² per second
+        for (var i = 1; i <= 200; i++) m = car.Step(default, Quaternion.Identity, new Vector3(0, 0, i * 0.5f * Deg));
+        Assert.Equal(delay, 2000 - m.YawRate / 50.0 * 1000, 1.0); // slope 50 °/s per second
         Assert.Equal(delay, car.Motion.OutputAgeMs, 1.0);
     }
 
@@ -187,7 +212,7 @@ public class MotionTests
         car.Run(200);
         var t = (ulong)car.TimeUs + 5_000;
         car.Motion.Add(new(t, new Vector3(float.NaN, 0, 0), default, Landscape(), true, true));
-        car.Motion.Add(new(t, default, default, default, true, true)); // no valid rotation
+        car.Motion.Add(new(t, new Vector3(0, 0, G), new Vector3(0, float.PositiveInfinity, 0), default, true, true));
         Near(default, car.Run(50));
     }
 

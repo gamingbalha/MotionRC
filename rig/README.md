@@ -97,7 +97,8 @@ Order of the steps: level calibration at rest, remove gravity, turn into the car
 - **No sensor data for 0.2 s: the motion fades to zero within half a second.** It never holds the last value and never jumps.
 - "sensor to PC" is the time from the phone's sensor to this program. "output ... after the movement" is the full delay including the filter, it should equal `delay_ms`.
 - **Ctrl+C:** the car gets neutral first, then the motion fades to zero.
-- A long, steady acceleration slowly turns into pitch: the phone's sensor fusion cannot tell the two apart for long. This is a limit of every phone sensor.
+- "Up" comes from the gyroscope, gravity corrects it only slowly (20 s). The phone's own orientation is not used: on the truck it took speeding up for tilt, and surge then stayed negative at steady speed.
+- An acceleration of many seconds, for example a long circle, still slowly turns into tilt, and a little of the opposite value stays afterwards. No accelerometer can tell the two apart.
 
 ### SimHub
 

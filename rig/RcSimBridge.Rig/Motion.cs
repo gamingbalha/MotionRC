@@ -25,13 +25,20 @@ internal sealed class MotionProcessor(MotionMap map)
     private const double FadeSeconds = 0.5;
     private const int LevelSamples = 100; // about 1 s
 
+    // The phone's own orientation takes a steady acceleration for tilt within a second or two (measured on the truck:
+    // false pitch of 1 degree, so surge stayed at -0.2 m/s² after speeding up). So the gyroscope alone carries "up",
+    // and gravity corrects its drift only this slowly.
+    // shortcut: fixed value, make it a setting if a phone's gyroscope drifts visibly.
+    private const double GravitySeconds = 20;
+
     private readonly Lock gate = new();
     private readonly List<Protocol.ImuData> still = [];
     private readonly List<(long TimeUs, CarMotion Value)> history = [];
 
     // Calibration, all in phone axes
     private bool level;
-    private Vector3 forward, left, up, bias;
+    private Vector3 forward, left, up, gyroBias;
+    private Vector3 upNow;
     private float gravity;
 
     // Two equal first-order filters in a row: 12 dB per octave and, unlike sharper filters, no overshoot past the limits.
@@ -68,19 +75,19 @@ internal sealed class MotionProcessor(MotionMap map)
     {
         lock (gate)
         {
-            if (!s.HasGyro || !s.HasOrientation)
+            if (!s.HasGyro)
             {
-                Problem = "the phone has no gyroscope or orientation sensor";
+                Problem = "the phone has no gyroscope";
                 return;
             }
-            var length = s.Orientation.Length();
-            if (!float.IsFinite(s.Accel.Length() + s.Gyro.Length()) || !(length is > 0.9f and < 1.1f)) return; // never pass garbage on
-            s = s with { Orientation = Quaternion.Normalize(s.Orientation) };
+            if (!float.IsFinite(s.Accel.Length() + s.Gyro.Length())) return; // never pass garbage on
 
             if (!level && !Calibrate(s)) return;
             var t = (long)s.SampleUs;
             if (history.Count > 0 && t <= lastUs) return;
 
+            s = s with { Gyro = s.Gyro - gyroBias };
+            TrackUp(s, t - lastUs);
             var value = Limit(Measure(s));
             if (history.Count == 0) (input, stage1, stage2) = (default, default, default);
             var k = history.Count == 0 ? 0 : 1 - Math.Exp(-(t - lastUs) / 1e6 / tauSeconds);
@@ -135,8 +142,23 @@ internal sealed class MotionProcessor(MotionMap map)
         return (t, a.Value.Map(b.Value, (x, y) => x + k * (y - x)));
     }
 
-    /// <summary>The direction "up" in phone axes. An accelerometer at rest shows +1 g along it.</summary>
-    private static Vector3 UpInPhone(Quaternion q) => Vector3.Transform(Vector3.UnitZ, Quaternion.Conjugate(q));
+    /// <summary>Keeps <see cref="upNow"/>, the direction "up" in phone axes. An accelerometer at rest shows +1 g along it.</summary>
+    private void TrackUp(Protocol.ImuData s, long dtUs)
+    {
+        if (history.Count == 0) return; // just calibrated
+        var length = s.Accel.Length();
+        if (dtUs > StaleUs) // missed too much movement: start again from gravity
+        {
+            if (length > 1) upNow = s.Accel / length;
+            return;
+        }
+        var dt = dtUs / 1e6f;
+        var rate = s.Gyro.Length();
+        // The phone turns one way, so "up" turns the other way as seen from the phone.
+        if (rate > 0) upNow = Vector3.Transform(upNow, Quaternion.CreateFromAxisAngle(s.Gyro / rate, -rate * dt));
+        if (Math.Abs(length - gravity) < 2) upNow += (s.Accel / length - upNow) * (float)(dt / GravitySeconds); // not during a hit
+        upNow = Vector3.Normalize(upNow);
+    }
 
     /// <summary>
     /// Waits for about 1 s without movement, then takes the car's axes from it: up is against gravity,
@@ -146,8 +168,8 @@ internal sealed class MotionProcessor(MotionMap map)
     {
         Problem = "waiting for the car to stand still (level calibration)";
         still.Add(s);
-        var mean = Vector3.Zero;
-        foreach (var x in still) mean += x.Accel;
+        Vector3 mean = Vector3.Zero, turn = Vector3.Zero;
+        foreach (var x in still) (mean, turn) = (mean + x.Accel, turn + x.Gyro);
         mean /= still.Count;
         if (s.Gyro.Length() > 0.1f || (s.Accel - mean).Length() > 0.5f || Math.Abs(mean.Length() - 9.81f) > 1.5f)
         {
@@ -156,10 +178,9 @@ internal sealed class MotionProcessor(MotionMap map)
         }
         if (still.Count < LevelSamples) return false;
 
-        var upMean = Vector3.Zero;
-        foreach (var x in still) upMean += UpInPhone(x.Orientation);
+        gyroBias = turn / still.Count;
         still.Clear();
-        up = Vector3.Normalize(upMean);
+        up = upNow = Vector3.Normalize(mean);
         var side = map.ForwardVector;
         var flat = side - up * Vector3.Dot(side, up);
         if (flat.Length() < 0.5f)
@@ -170,7 +191,6 @@ internal sealed class MotionProcessor(MotionMap map)
         forward = Vector3.Normalize(flat);
         left = Vector3.Cross(up, forward);
         gravity = mean.Length();
-        bias = mean - gravity * up;
         history.Clear();
         level = true;
         return true;
@@ -179,8 +199,7 @@ internal sealed class MotionProcessor(MotionMap map)
     private CarMotion Measure(Protocol.ImuData s)
     {
         const double deg = 180 / Math.PI;
-        var upNow = UpInPhone(s.Orientation);
-        var a = s.Accel - gravity * upNow - bias;
+        var a = s.Accel - gravity * upNow;
         return new CarMotion(
             Vector3.Dot(a, forward), Vector3.Dot(a, left), Vector3.Dot(a, up),
             Math.Asin(Math.Clamp(Vector3.Dot(upNow, forward), -1, 1)) * deg,

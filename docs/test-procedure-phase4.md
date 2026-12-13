@@ -12,7 +12,7 @@ M1 to M7 need only the phone and the PC, no car and no ESP32. **M6 and M7 use Si
 
 ## M1: logic unit tests (PC, no hardware)
 
-`dotnet test rig` (36 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
+`dotnet test rig` (37 tests) and, in `android`, `./gradlew testDebugUnitTest` (27 tests). Already run during development.
 
 ## M2: level calibration
 
@@ -24,7 +24,9 @@ M1 to M7 need only the phone and the PC, no car and no ESP32. **M6 and M7 use Si
 
 ## M3: directions
 
-Start level, then make one movement at a time. Seen from the car, camera = front.
+Hold the phone upright with the **screen facing you**, as if you sat behind the car: the camera is the front. Keep it still, press **L** and wait until pitch is near 0. Then make one movement at a time.
+
+Surge, sway and heave are accelerations, not speed: every push shows the opposite sign when it stops. The display updates only 4 times per second, so push sharply and stop gently.
 
 | Do | Expected |
 |---|---|
@@ -35,6 +37,7 @@ Start level, then make one movement at a time. Seen from the car, camera = front
 | Push to the left quickly | sway first positive, then negative |
 | Lift quickly | heave first positive, then negative |
 | Hold it tilted, still | surge and sway stay near 0: gravity is removed |
+| On the car: speed up, then keep the speed | surge positive, then back to about 0 (it may stay slightly negative, above -0.1) |
 
 ## M4: rate and delay
 
@@ -72,8 +75,8 @@ Tilt the phone and hold it. Close the app, or switch the phone's Wi-Fi off. Expe
 | Test | Date | Phone / Android | Result | Notes |
 |---|---|---|---|---|
 | M1 | 2026-12-13 | none | pass | rig 36/36, Android 27/27, run during development |
-| M2 | | | open | |
-| M3 | | | open | |
+| M2 | 2026-12-13 | S24U/16 | pass | Everything working as Expected |
+| M3 | 2026-12-13 | S24U/16, truck | repeat | Surge and sway stayed negative after speeding up: recorded +0.73, then -0.2 m/s² for 2 s with a false pitch of 1°. Fixed, please repeat |
 | M4 | | | open | |
 | M5 | | | open | |
 | M6 | 2026-12-13 | none | yes | SimHub 9.13.5, 2 axis seat mover, SMC3 off, only the virtual output: all axes correct. Sway was mirrored first, fixed |
