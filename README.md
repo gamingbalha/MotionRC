@@ -58,6 +58,12 @@ State on 2026-12-13. "Works" means tested on one setup: classic ESP32 DevKit, Sa
 | 5 | Display modes (16:9, 48:9, VR) | not started |
 | 6 | Remote networking (Tailscale) | not started |
 
+### Future ideas
+
+Planned for after the complete build works, not started:
+
+- **Setup wizard:** an interactive guide for the first install and the general settings, plus one for each vehicle. It moves one thing at a time, asks simple questions such as "Are the wheels turning forward or backwards right now?", and works out the settings from the answers: which axis is which pedal, what must be inverted, how the servo and the ESC are set up.
+
 ## Repo layout
 
 ```
