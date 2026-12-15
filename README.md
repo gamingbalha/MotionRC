@@ -64,7 +64,6 @@ Planned for after the complete build works, not started:
 
 * **Setup wizard:** an interactive guide for the first install and the general settings, plus one for each vehicle. It moves one thing at a time, asks simple questions such as "Are the wheels turning forward or backwards right now?", and works out the settings from the answers: which axis is which pedal, what must be inverted, how the servo and the ESC are set up.
 * **Camera controls:** flashlight and camera change from the PC, and the front camera automatically while reversing.
-* **Theft mode:** lock the phone, send its GPS position to the PC, alarm at full volume, flashing light and vibration.
 * **Car lights:** the ESP32 drives the car's LEDs: indicators, brake light, reverse light, low and high beam.
 * **Speak mode:** talk from a microphone at the PC through the phone's speaker, and back.
 * **Configurable buttons:** assign any wheel button or key to push to talk, indicators, lights and more.
