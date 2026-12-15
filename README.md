@@ -67,6 +67,7 @@ Planned for after the complete build works, not started:
 * **Car lights:** the ESP32 drives the car's LEDs: indicators, brake light, reverse light, low and high beam.
 * **Speak mode:** talk from a microphone at the PC through the phone's speaker, and back.
 * **Configurable buttons:** assign any wheel button or key to push to talk, indicators, lights and more.
+* **Own PCB:** one board for servos, car lights, cameras and phone charging. Concept, not designed yet: [`docs/pcb-concept.md`](docs/pcb-concept.md).
 * **Phone battery on the PC:** the rig program shows the phone's battery percentage and charging state.
 
 ## Repo layout
