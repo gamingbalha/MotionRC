@@ -69,7 +69,7 @@ Planned for after the complete build works, not started:
 * **Configurable buttons:** assign any wheel button or key to push to talk, indicators, lights and more.
 * **Own PCB:** one board for servos, car lights, cameras and phone charging. Concept, not designed yet: [`docs/pcb-concept.md`](docs/pcb-concept.md).
 * **Phone battery on the PC:** the rig program shows the phone's battery percentage and charging state.
-* **Receiver input:** the board also takes a normal RC receiver, switchable between receiver, ESP32, or both.
+* **Receiver input:** the board also takes a normal RC receiver, switchable between receiver, ESP32, or hybrid (the ESP32 passes the receiver's signals through or changes them first, for example for traction control).
 * **Driving aids:** simple traction control (gradual throttle) and a steering gyro, both adjustable.
 * **ESC deadzone setup:** the wizard finds where the ESC starts to move, so the car reacts at once.
 * **Safer start:** no arming before the PC sends the chosen profile; without the PC, choose the profile in the app and arm by hand.

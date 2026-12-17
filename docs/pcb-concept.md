@@ -85,7 +85,7 @@ The radio is not used (the ESP32 only talks USB), so the PCB antenna only needs 
 The board should also suit other ESP32 projects, and take a normal RC receiver.
 
 * **Receiver input:** 3 pin headers for receiver channels into ESP32 input pins, plus one serial receiver input (SBUS, CRSF, iBUS: all channels on one pin). On the classic ESP32, GPIO 34 to 39 are input only and suit this (to confirm in the datasheet).
-* **Selector "Receiver / ESP32 / Both":** a hardware 2 to 1 selector per output (for example a 74LVC157 class chip). If the ESP32 stops or resets, the selector falls back to the receiver (inference, to design). "Both" is a firmware rule, for example the receiver overrides when it is moved.
+* **Selector "Receiver / ESP32 / Both":** a hardware 2 to 1 selector per output (for example a 74LVC157 class chip). If the ESP32 stops or resets, the selector falls back to the receiver (inference, to design). "Both" (hybrid) means: the receiver's signals go into the ESP32, which passes them through unchanged or changes them first (traction control, gyro, limits) before it outputs them.
 * **Pin budget:** 8 servo outputs, 8 LEDs, receiver inputs and USB do not all fit on the module's free pins. An I2C LED driver or I/O expander frees pins (inference, to count).
 * **Headers for other projects:** spare GPIO, I2C, UART, 3.3 V and 5 V.
 * **Optional IMU on the board** (6 axis, I2C): lets the ESP32 run a steering gyro locally (brief idea 8.13).
