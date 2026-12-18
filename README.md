@@ -74,6 +74,7 @@ Planned for after the complete build works, not started:
 * **ESC deadzone setup:** the wizard finds where the ESC starts to move, so the car reacts at once.
 * **Safer start:** no arming before the PC sends the chosen profile; without the PC, choose the profile in the app and arm by hand.
 * **Emergency stop:** a mappable key or wheel button that disarms at once.
+* **Faster stop after an ESP32 hang:** if the firmware itself hangs, the last pulse stays on until the chip restarts, today after 5 s. This will be shortened.
 * **Phone temperature on the PC:** always visible in the finished app (today only a heat level in the video window).
 * **Phone fan:** a fan header on the PCB, with the speed following the phone's temperature.
 
