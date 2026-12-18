@@ -36,7 +36,8 @@ Car battery (2S..4S) ── fuse ── reverse polarity protection
                            └─ camera 2
 
 ESP32-S3 ── 8 servo outputs (3 pin headers, power from the ESC BEC)
-         └─ 8 LED outputs (N MOSFET low side switches)
+         ├─ fan (PWM, tach)
+         └─ I2C ── PCA9685 ── 8 LED outputs (N MOSFET low side switches), 8 spare
 ```
 
 ## Parts (candidates, datasheets still to read in full)
@@ -47,7 +48,7 @@ ESP32-S3 ── 8 servo outputs (3 pin headers, power from the ESC BEC)
 | USB PD controller | TI TPS25751 | PD 3.1, PPS source, can be set to UFP and do DR_Swap, controls a TI buck boost | TI docs and TI forum |
 | PPS power stage | TI TPS55288 buck boost (with TPS25751), or Infineon CCG7S (PD controller and buck boost in one chip, 4 to 24 V in, 3.3 to 21.5 V out, PPS) | battery voltage can be above or below the phone voltage | TI page; CCG7S from datasheet snippets only, DR_Swap not checked |
 | USB hub | Microchip USB2514B (USB 2.0, 4 ports) | in production, 3.3 V, common | Microchip product page |
-| LED switches | 8 small N MOSFETs (logic level, for example AO3400A class) | ESP32 pins give only a few mA | inference |
+| LED outputs | NXP PCA9685 (16 PWM outputs over I2C) plus 8 small N MOSFETs (logic level, for example AO3400A class) for brighter LEDs | 2 ESP32 pins instead of 8 | NXP product page; MOSFETs: inference |
 | Servo outputs | 8 standard 3 pin headers, optional 74AHCT125 level shifter to 5 V | some servos and ESCs dislike 3.3 V signals | inference |
 | 5 V supply | synchronous buck, 6 to 17 V in, 5 V 3 A out | hub, ESP32, two cameras | inference, part to choose |
 | Protection | fuse, reverse polarity MOSFET, TVS on the battery input | car batteries deliver huge currents | general practice |
@@ -86,9 +87,23 @@ The board should also suit other ESP32 projects, and take a normal RC receiver.
 
 * **Receiver input:** 3 pin headers for receiver channels into ESP32 input pins, plus one serial receiver input (SBUS, CRSF, iBUS: all channels on one pin). On the classic ESP32, GPIO 34 to 39 are input only and suit this (to confirm in the datasheet).
 * **Selector "Receiver / ESP32 / Both":** a hardware 2 to 1 selector per output (for example a 74LVC157 class chip). If the ESP32 stops or resets, the selector falls back to the receiver (inference, to design). "Both" (hybrid) means: the receiver's signals go into the ESP32, which passes them through unchanged or changes them first (traction control, gyro, limits) before it outputs them.
-* **Pin budget:** 8 servo outputs, 8 LEDs, receiver inputs and USB do not all fit on the module's free pins. An I2C LED driver or I/O expander frees pins (inference, to count).
+* **Pin budget:** 8 servo outputs, 8 LEDs, receiver inputs and USB do not all fit on the module's free pins. The LEDs therefore move to a PCA9685, see "Who drives which output" (still to count).
 * **Headers for other projects:** spare GPIO, I2C, UART, 3.3 V and 5 V.
 * **Optional IMU on the board** (6 axis, I2C): lets the ESP32 run a steering gyro locally (brief idea 8.13).
+
+## Who drives which output (decided 2026-12-18)
+
+| Job | Driven by | Why |
+|---|---|---|
+| 8 servo and ESC outputs | ESP32 directly (LEDC) | the pulses stop when the ESP32 resets, finer steps |
+| 8 LEDs | PCA9685 over I2C, at a few hundred Hz | 2 pins instead of 8, 8 outputs spare |
+| Fan | ESP32 directly (LEDC) | needs about 25 kHz |
+
+**Never put an ESC or the steering on the PCA9685 without an extra failsafe.** The chip makes its pulses on its own and can keep sending the last throttle value when the ESP32 hangs. A Linux kernel patch describes outputs that are still active after a reset of the main processor. Its OE pin can switch all outputs off, but a hung ESP32 cannot be trusted to do that, so it would need a separate hardware watchdog.
+
+Other limits: one frequency for all 16 outputs (servos at 50 Hz and dimmed LEDs do not mix), and steps of about 4.9 µs at 50 Hz (20000 / 4096). For other projects without a runaway risk, the chip can drive servos.
+
+To check in the full datasheet before drawing the board: OE pin and behavior after an ESP32 reset.
 
 ## Phone fan (added 2026-12-18)
 
@@ -98,7 +113,7 @@ A header for a fan that cools the phone. The phone sends its wanted fan speed to
 * **PWM:** 25 kHz (21 to 28 kHz allowed), open drain output through a small transistor, because the fan may pull the line up to 5 V. The tach line gives 2 pulses per turn and needs a pull up to 3.3 V.
 * **Simple 2 wire fans:** an additional MOSFET that switches the 5 V line would support them too (to decide).
 * **Failsafe:** full speed when the phone link is lost.
-* **PWM channels:** 8 servos and 8 LEDs already use all 16 LEDC channels of the ESP32-WROOM-32E. The fan needs a 17th: use MCPWM, or move the LEDs to an I2C LED driver, which also solves the pin budget above.
+* **PWM channels:** the LEDs run on the PCA9685, so the ESP32 has free LEDC channels for the fan. The PCA9685 cannot drive the fan itself, it stops at 1526 Hz.
 * **Vibration:** do not fix the fan rigidly to the phone, its motion sensor feeds the rig (inference, to measure).
 
 ## Conflicts in the requirements
@@ -108,7 +123,7 @@ A header for a fan that cools the phone. The phone sends its wanted fan speed to
 3. **45 W from the car battery.** About 6 A extra from a 2S pack, a 5 A e marked cable, and heat on the car next to a phone that already runs hot from camera and encoder. **25 W** is the realistic target (inference).
 4. **"Cameras directly on the board."** Phone style camera modules (MIPI) cannot reach the phone. Only USB (UVC) camera modules work, and whether Android supports them depends on the phone (known risk in the brief).
 5. **"Bare ESP32."** A bare chip needs your own RF layout, crystal, flash and antenna, and loses the module's radio certification. A module soldered flat also meets "no socket, no header".
-6. **16 outputs** (no issue with the ESP32-WROOM-32E). The ESP32-S3's LEDC has 8 channels, used by the servos. The LEDs then use MCPWM (2 units with 3 output pairs each) or plain on/off pins. The firmware needs an S3 version of its PWM setup.
+6. **16 outputs** (solved): servos on the ESP32, LEDs on the PCA9685, see "Who drives which output".
 
 ## Options
 
@@ -127,4 +142,6 @@ Current pick: **step 1 test, then A**, and B only once A runs.
 * Microchip USB2514B: https://microchip.com/en-us/product/usb2514b
 * ESP32-S3 LEDC (8 channels): https://docs.espressif.com/projects/esp-idf/en/v5.0/esp32s3/api-reference/peripherals/ledc.html , MCPWM: https://docs.espressif.com/projects/esp-idf/en/v4.4.2/esp32s3/api-reference/peripherals/mcpwm.html
 * Role swap and hubs (forum, user reports): https://ti.com/document-viewer/lit/html/SLYY109B/GUID-DC703803-64D6-4C4A-8277-9153A58D8566 , https://community.st.com/power-management-53/stusb4700qtr-powersource-and-datasink-142138 , https://e2e.ti.com/support/interface-group/interface/f/interface-forum/896116/tusb4041i-how-to-get-a-usb-c-device-be-in-upstream-host-mode-and-also-be-charged-simultaneously
+* NXP PCA9685: https://www.nxp.com/products/pca9685 , outputs still active after a reset: https://lore.kernel.org/patchwork/patch/1354151/
+* Fan PWM: https://noctua.at/pub/media/wysiwyg/Noctua_PWM_specifications_white_paper.pdf
 * Samsung 45 W charger (PD 3.0 PPS): https://www.samsung.com/us/business/mobile-accessories/45w-pd-power-adapter-with-5a-usb-c-cable-black-sku-ep-t4511xbegus/
