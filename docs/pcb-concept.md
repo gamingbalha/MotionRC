@@ -90,6 +90,17 @@ The board should also suit other ESP32 projects, and take a normal RC receiver.
 * **Headers for other projects:** spare GPIO, I2C, UART, 3.3 V and 5 V.
 * **Optional IMU on the board** (6 axis, I2C): lets the ESP32 run a steering gyro locally (brief idea 8.13).
 
+## Phone fan (added 2026-12-18)
+
+A header for a fan that cools the phone. The phone sends its wanted fan speed to the ESP32 over USB.
+
+* **Header:** 4 pins (ground, 5 V, tach, PWM). 5 V comes from the board's own supply, so it does not depend on the battery type. Use a 5 V fan, not a 12 V PC fan.
+* **PWM:** 25 kHz (21 to 28 kHz allowed), open drain output through a small transistor, because the fan may pull the line up to 5 V. The tach line gives 2 pulses per turn and needs a pull up to 3.3 V.
+* **Simple 2 wire fans:** an additional MOSFET that switches the 5 V line would support them too (to decide).
+* **Failsafe:** full speed when the phone link is lost.
+* **PWM channels:** 8 servos and 8 LEDs already use all 16 LEDC channels of the ESP32-WROOM-32E. The fan needs a 17th: use MCPWM, or move the LEDs to an I2C LED driver, which also solves the pin budget above.
+* **Vibration:** do not fix the fan rigidly to the phone, its motion sensor feeds the rig (inference, to measure).
+
 ## Conflicts in the requirements
 
 1. **Flashing over the phone port** (solved by the charge switch, see above). A PC port is also a power source. Two sources on one USB C port do not connect unless the board's port is dual role. Options: make the PD controller dual role, add pads or a tiny second port for flashing, or flash updates through the phone app later.
