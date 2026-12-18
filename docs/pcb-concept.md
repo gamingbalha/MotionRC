@@ -1,6 +1,6 @@
 # MotionRC PCB: concept
 
-> **Idea, not a design.** State 2026-12-15, written by AI (Claude), not reviewed by an engineer. Nothing here is built or tested.
+> **Idea, not a design.** State 2026-12-18, written by AI (Claude), not reviewed by an engineer. Nothing here is built or tested.
 
 Wanted: one board on the car with 8 servo outputs, 8 LED outputs, a USB C port to the phone (data, charging with PPS, and flashing the ESP32), 2 USB ports for cameras, and an ESP32 module soldered on.
 
@@ -105,6 +105,31 @@ Other limits: one frequency for all 16 outputs (servos at 50 Hz and dimmed LEDs 
 
 To check in the full datasheet before drawing the board: OE pin and behavior after an ESP32 reset.
 
+## Watchdog chip (decided 2026-12-18)
+
+A small separate chip restarts the ESP32 when its firmware hangs. It replaces the idea of a second ESP32: it has no software that can crash.
+
+* **How it works:** the motor control loop toggles one ESP32 pin. If the toggling stops, or comes too fast (window watchdog), the chip pulls the ESP32's reset pin (EN). The pulses stop, and the ESC's own reaction to a lost signal stops the motor.
+* **Candidate:** TI TPS3430, a window watchdog with adjustable times. Datasheet still to read in full.
+* **Feed it only from the control loop**, after the outputs were written. Never from a separate task or a timer, because those can keep running while the control loop hangs.
+* **Pull down resistors** on the servo and ESC signals, so the lines stay low during a reset (inference, to check).
+* **Flashing and booting:** the chip must not fire while the ESP32 is flashed or starts up. Needs a jumper or an enable signal.
+* **The reset reason gets lost:** the classic ESP32 does not report a reset through its pin as such (Espressif docs). The phone therefore has to notice the restart itself.
+* **A dead watchdog chip says nothing.** The ESP32 test program must check it by stopping the toggling on purpose.
+
+This comes after the shorter internal watchdog in the firmware, it does not replace it.
+
+## Battery cutoff (optional, added 2026-12-18)
+
+For the case that the ESC itself fails at full throttle. A relay between the battery and everything else, controlled by the ESP32.
+
+* **Wish:** an option or a separate PCB variant, because connectors and currents differ from car to car.
+* **Suggestion (AI, not decided):** no second PCB. The normal board only gets a small control output, and the user adds a switch that fits the car's battery and current.
+* **Must open by itself:** the switch stays closed only while the ESP32 **and** the watchdog chip are fine. Without a signal it opens.
+* **Contacts can weld shut:** ESCs have large capacitors, and switching on such a load causes a current spike that can weld relay contacts (Omron and Panasonic warn about this). It needs a precharge circuit or a suitable electronic switch, and real tests.
+* **Steering is lost too** if everything is cut. Better to cut only the ESC and feed the servo and the board separately (inference, depends on the car).
+* **When to open:** when the motor keeps running without a signal. The ESP32 cannot see that by itself, it needs a wheel speed or current sensor, or the emergency stop button.
+
 ## Phone fan (added 2026-12-18)
 
 A header for a fan that cools the phone. The phone sends its wanted fan speed to the ESP32 over USB.
@@ -143,5 +168,7 @@ Current pick: **step 1 test, then A**, and B only once A runs.
 * ESP32-S3 LEDC (8 channels): https://docs.espressif.com/projects/esp-idf/en/v5.0/esp32s3/api-reference/peripherals/ledc.html , MCPWM: https://docs.espressif.com/projects/esp-idf/en/v4.4.2/esp32s3/api-reference/peripherals/mcpwm.html
 * Role swap and hubs (forum, user reports): https://ti.com/document-viewer/lit/html/SLYY109B/GUID-DC703803-64D6-4C4A-8277-9153A58D8566 , https://community.st.com/power-management-53/stusb4700qtr-powersource-and-datasink-142138 , https://e2e.ti.com/support/interface-group/interface/f/interface-forum/896116/tusb4041i-how-to-get-a-usb-c-device-be-in-upstream-host-mode-and-also-be-charged-simultaneously
 * NXP PCA9685: https://www.nxp.com/products/pca9685 , outputs still active after a reset: https://lore.kernel.org/patchwork/patch/1354151/
+* Watchdog chip: https://www.ti.com/product/TPS3430 , ESP32 reset reasons: https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/system/misc_system_api.html
+* Relay contacts and capacitive loads: https://www.ia.omron.com/product/cautions/36/safety_precautions.html , https://industry.panasonic.com/global/en/products/control/relay/cautions_use
 * Fan PWM: https://noctua.at/pub/media/wysiwyg/Noctua_PWM_specifications_white_paper.pdf
 * Samsung 45 W charger (PD 3.0 PPS): https://www.samsung.com/us/business/mobile-accessories/45w-pd-power-adapter-with-5a-usb-c-cable-black-sku-ep-t4511xbegus/
