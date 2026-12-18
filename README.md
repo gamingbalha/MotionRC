@@ -6,7 +6,7 @@
 
 Drive a real RC car from a motion sim rig. An Android phone on the car is the "brain", a Windows PC at the rig runs the control program, and a motion platform moves like the car via SimHub.
 
-> **Safety first.** An RC car at full throttle can hurt people and break things. Test with the **wheels off the ground** until every failsafe test in `docs/` passes. The default profile limits throttle to 30 %.
+> **Safety first.** An RC car at full throttle can hurt people and break things. Test with the **wheels off the ground** until every failsafe test in `docs/` passes. The default profile limits forward throttle to 30 %. Known risks and open gaps: [`docs/safety.md`](docs/safety.md).
 
 ## Architecture
 
@@ -23,6 +23,12 @@ Drive a real RC car from a motion sim rig. An Android phone on the car is the "b
                                                         |
                                                    ESC (throttle) + steering servo
 ```
+
+## Safety and problems
+
+[`docs/safety.md`](docs/safety.md) lists the risks we know, what already protects against them, and what is **not solved yet**. Please read it before the first drive.
+
+**Did something go wrong, or behave oddly? [Open an issue](https://github.com/gamingbalha/MotionRC/issues) without hesitation**, also for small things or if you are not sure.
 
 ## Status
 
@@ -74,9 +80,15 @@ Planned for after the complete build works, not started:
 * **ESC deadzone setup:** the wizard finds where the ESC starts to move, so the car reacts at once.
 * **Safer start:** no arming before the PC sends the chosen profile; without the PC, choose the profile in the app and arm by hand.
 * **Emergency stop:** a mappable key or wheel button that disarms at once.
-* **Faster stop after an ESP32 hang:** if the firmware itself hangs, the last pulse stays on until the chip restarts, today after 5 s. This will be shortened.
+* **Faster stop after an ESP32 hang:** if the firmware itself hangs, the last pulse stays on until the chip restarts, today after 5 s. This will be shortened to about 500 ms, and the PCB gets a separate watchdog chip.
+* **Crash limiter:** after an unexpected ESP32 restart the car is automatically limited to a speed at which you can catch it, forward and reverse. It only switches off with a button while no pedal is pressed.
+* **ESP32 test program:** checks the board and the firmware from the PC app. The app recommends it when the ESP32 crashes too often.
+* **Battery cutoff (optional):** a relay or similar switch between the battery and the car's electronics, for the case that the ESC itself fails.
 * **Phone temperature on the PC:** always visible in the finished app (today only a heat level in the video window).
 * **Phone fan:** a fan header on the PCB, with the speed following the phone's temperature.
+* **GPS position and speed:** the phone sends both to the PC, with the car on a map.
+* **Connection display:** signal strength, delay and technology (Wi-Fi, 4G, 5G) of every link.
+* **HUD widgets:** map, reception, pedals, speed and more, each can be switched on and off.
 
 ## Repo layout
 
