@@ -89,6 +89,8 @@ Planned for after the complete build works, not started:
 * **GPS position and speed:** the phone sends both to the PC, with the car on a map.
 * **Connection display:** signal strength, delay and technology (Wi-Fi, 4G, 5G) of every link.
 * **HUD widgets:** map, reception, pedals, speed and more, each can be switched on and off.
+* **Virtual gearbox and engine:** shifting like in a real car, with clutch, stalling, overrev and gear grinding damage, and several gearbox types (manual, DCT, CVT, AMT). With gauges for RPM, speed and clutch, engine messages, and a generated engine sound so you can shift by ear. It may only reduce the throttle, never add any, and never affects the brake.
+* **Soundboard:** search for a sound, mark it as a favorite, map it to a button, and play it through the phone's speaker. Optional: the setup wizard asks whether you want it, whether to search online or use your own sound files, and whether those are in the sound folder inside the program folder or in another folder you choose.
 
 ## Repo layout
 
