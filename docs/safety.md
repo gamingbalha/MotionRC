@@ -25,13 +25,13 @@ Each test was passed on one setup only (classic ESP32 DevKit, Samsung S24 Ultra,
 | Risk | Today | Plan |
 |---|---|---|
 | **The ESP32 firmware hangs** | The last pulse, also full throttle, stays on until the chip restarts after about **5 s** | Step 1: shorten the internal watchdog to about 500 ms. Step 2: a separate watchdog chip on the [PCB](pcb-concept.md) |
-| The ESP32 crashes again and again | The app shows the last reset reason, nothing else happens | Crash limiter (below), a crash log, and an ESP32 test program |
+| The ESP32 crashes again and again | The app shows the last reset reason, nothing else happens | Safety Limiter (below), a crash log, and an ESP32 test program |
 | **Wrong profile for the car** | The phone loads its last profile at the start. If neutral is different, the car can drive off | No pulses at all until a profile is confirmed |
 | No emergency stop | Release the pedals or stop the program | A wheel button or key that stops all pulses at once |
-| Full speed in reverse | Limited only by the pulse range in the profile | The crash limiter covers reverse too |
+| Full speed in reverse | Limited only by the pulse range in the profile | The Safety Limiter covers reverse too |
 | Someone else in the network takes control | No protection. Use only a network you trust | Pairing and encryption (Phase 6) |
 
-### Crash limiter (planned)
+### Safety Limiter (planned)
 
 * It switches on **automatically** after every unexpected ESP32 restart, and when the watchdog chip fails its test.
 * It limits forward **and** reverse to a speed at which you can still catch the car. The setup wizard finds that value for each car.

@@ -81,7 +81,7 @@ Planned for after the complete build works, not started:
 * **Safer start:** no arming before the PC sends the chosen profile; without the PC, choose the profile in the app and arm by hand.
 * **Emergency stop:** a mappable key or wheel button that disarms at once.
 * **Faster stop after an ESP32 hang:** if the firmware itself hangs, the last pulse stays on until the chip restarts, today after 5 s. This will be shortened to about 500 ms, and the PCB gets a separate watchdog chip.
-* **Crash limiter:** after an unexpected ESP32 restart the car is automatically limited to a speed at which you can catch it, forward and reverse. It only switches off with a button while no pedal is pressed.
+* **Safety Limiter:** switches itself on after an error. After an unexpected ESP32 restart the car is automatically limited to a speed at which you can catch it, forward and reverse. It only switches off with a button while no pedal is pressed.
 * **ESP32 test program:** checks the board and the firmware from the PC app. The app recommends it when the ESP32 crashes too often.
 * **Battery cutoff (optional):** a relay or similar switch between the battery and the car's electronics, for the case that the ESC itself fails.
 * **Phone temperature on the PC:** always visible in the finished app (today only a heat level in the video window).
@@ -89,7 +89,8 @@ Planned for after the complete build works, not started:
 * **GPS position and speed:** the phone sends both to the PC, with the car on a map.
 * **Connection display:** signal strength, delay and technology (Wi-Fi, 4G, 5G) of every link.
 * **HUD widgets:** map, reception, pedals, speed and more, each can be switched on and off.
-* **Virtual gearbox and engine:** shifting like in a real car, with clutch, stalling, overrev and gear grinding damage, and several gearbox types (manual, DCT, CVT, AMT). With gauges for RPM, speed and clutch, engine messages, and a generated engine sound so you can shift by ear. It may only reduce the throttle, never add any, and never affects the brake.
+* **Speed Modes:** a simple speed limiter, for example when someone with less driving experience takes the controls. Set up 1 to 10 Speed Modes and choose how much power each one has. If you want no limit, use one with 100 %. They can't be changed while driving, so the car can't shoot off because the pedal is still pressed. A button for changing them is optional, and the setup wizard warns you to pick one you can't press by accident. You choose them yourself, they have nothing to do with the Safety Limiter.
+* **Gearbox Mode (virtual gearbox and engine):** the alternative to Speed Modes. Shifting like in a real car, with clutch, stalling, overrev and gear grinding damage, and several gearbox types (manual, DCT, CVT, AMT). With gauges for RPM, speed and clutch, engine messages, and a generated engine sound so you can shift by ear. It may only reduce the throttle, never add any, and never affects the brake.
 * **Soundboard:** search for a sound, mark it as a favorite, map it to a button, and play it through the phone's speaker. Optional: the setup wizard asks whether you want it, whether to search online or use your own sound files, and whether those are in the sound folder inside the program folder or in another folder you choose.
 
 ## Repo layout
